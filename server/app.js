@@ -631,7 +631,8 @@ app.patch('/api/transactions/:id/decision', authRequired, requireRole('admin'), 
 app.get('/api/installments', authRequired, requireRole('client', 'admin'), async (req, res) => {
   const base = `
     SELECT i.*, t.amount AS transaction_amount, p.title AS property_title, c.full_name AS client_name,
-      (SELECT COALESCE(SUM(pay.amount),0) FROM payments pay WHERE pay.installment_id = i.id) AS paid_amount
+      (SELECT COALESCE(SUM(pay.amount),0) FROM payments pay WHERE pay.installment_id = i.id) AS paid_amount,
+      (SELECT MAX(pay.id) FROM payments pay WHERE pay.installment_id = i.id) AS payment_id
     FROM installments i
     JOIN transactions t ON t.id = i.transaction_id
     JOIN purchase_requests r ON r.id = t.request_id
@@ -657,6 +658,7 @@ app.post('/api/payments', authRequired, requireRole('admin'), async (req, res) =
     [installmentId, amt, now(), receipt]);
   await db.run("UPDATE installments SET status = 'paid' WHERE id = ?", [installmentId]);
   await audit(req.user.id, 'payment', 'installment', installmentId);
+  await features.notifyPayment(insertId);
   res.status(201).json({ id: insertId, receipt_no: receipt });
 });
 
@@ -703,6 +705,7 @@ app.get('/api/reports/payments', authRequired, requireRole('admin'), async (req,
 });
 
 // Excel export (admin report) and import (agent properties)
+const features = require('./features').install(app, { authRequired, requireRole, err, db, audit, now });
 require('./excel').install(app, { authRequired, requireRole, err, db, PROPERTY_SELECT, validatePropertyInput, audit, now, numOrNull });
 
 /* ------------------------------ dashboards & admin ----------------------------- */

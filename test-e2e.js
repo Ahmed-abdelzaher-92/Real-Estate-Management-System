@@ -43,6 +43,51 @@ const login = async (e, p) => (await call('/auth/login', { method: 'POST', body:
   r = await call('/installments', { token: client.token }); ok(r.j.some((i) => i.transaction_id === tid), 'installments created for client');
   const inst = r.j.find((i) => i.transaction_id === tid);
   r = await call('/payments', { method: 'POST', token: admin.token, body: { installmentId: inst.id, amount: inst.amount } }); ok(r.s === 201, 'admin records payment');
+  const payId = r.j.id;
+  // ---- receipts ----
+  r = await call(`/payments/${payId}/receipt`, { token: client.token });
+  ok(r.s === 200 && /^RCPT-/.test(r.j.receipt_no) && r.j.amount > 0 && r.j.installment_no >= 1 && r.j.remaining < r.j.total_price && r.j.client_name, 'client reads own receipt');
+  ok((await call(`/payments/${payId}/receipt`, { token: admin.token })).s === 200, 'admin reads receipt');
+  ok((await call(`/payments/${payId}/receipt`, { token: agent.token })).s === 200, 'owning agent reads receipt');
+  const other = await login('sara@example.com', 'Client@123');
+  ok((await call(`/payments/${payId}/receipt`, { token: other.token })).s === 404, 'another client cannot read it');
+  ok((await call(`/payments/${payId}/receipt`)).s === 401, 'receipt needs login');
+  ok((await call('/installments', { token: client.token })).j.find((i) => i.id === inst.id).payment_id === payId, 'paid installment links to its payment');
+  // ---- notifications ----
+  r = await call('/notifications', { token: client.token });
+  ok(r.s === 200 && r.j.items.some((n) => n.type === 'payment_received' && n.data.receipt_no), 'client is notified about the payment');
+  const unread0 = r.j.unread; ok(unread0 >= 1, 'unread count');
+  ok((await call('/notifications/read', { method: 'POST', token: client.token, body: {} })).s === 200 && (await call('/notifications', { token: client.token })).j.unread === 0, 'mark all read');
+  // installment reminders: seeded clients have installments due soon or overdue; reminders are created once only
+  const ra = await call('/notifications', { token: client.token }); const rb = await call('/notifications', { token: client.token });
+  ok(ra.j.items.length === rb.j.items.length, 'reminders are not duplicated on every visit');
+  // ---- visits ----
+  const tomorrow = new Date(Date.now() + 36 * 3600 * 1000).toISOString().slice(0, 16);
+  const avail = (await call('/properties?pageSize=10&status=available')).j.items.find((p) => p.agent_id === agent.user.id);
+  ok(!!avail, 'found an available property of the agent');
+  ok((await call('/visits', { method: 'POST', token: client.token, body: { propertyId: avail.id, visitAt: '2020-01-01T10:00' } })).s === 400, 'visit in the past rejected');
+  ok((await call('/visits', { method: 'POST', token: client.token, body: { propertyId: avail.id, visitAt: 'tomorrow' } })).s === 400, 'bad visit time rejected');
+  ok((await call('/visits', { method: 'POST', token: agent.token, body: { propertyId: avail.id, visitAt: tomorrow } })).s === 403, 'agent cannot book a visit');
+  r = await call('/visits', { method: 'POST', token: client.token, body: { propertyId: avail.id, visitAt: tomorrow, note: 'e2e visit' } });
+  ok(r.s === 201 && r.j.state === 'pending', 'client books a visit'); const vid = r.j.id;
+  ok((await call('/visits', { method: 'POST', token: client.token, body: { propertyId: avail.id, visitAt: tomorrow } })).s === 409, 'duplicate open visit blocked');
+  ok((await call('/visits', { token: client.token })).j.some((v) => v.id === vid && v.property_title), 'client lists own visit');
+  ok((await call('/visits', { token: other.token })).j.every((v) => v.id !== vid), 'other client does not see it');
+  ok((await call('/visits', { token: agent.token })).j.some((v) => v.id === vid), 'agent sees the visit on own property');
+  ok((await call('/notifications', { token: agent.token })).j.items.some((n) => n.type === 'visit_requested'), 'agent notified of the request');
+  ok((await call('/notifications', { token: admin.token })).j.items.some((n) => n.type === 'visit_requested'), 'admin notified of the request');
+  ok((await call(`/visits/${vid}/decision`, { method: 'PATCH', token: agent.token, body: { decision: 'approved' } })).s === 403, 'agent cannot approve');
+  ok((await call(`/visits/${vid}/attended`, { method: 'PATCH', token: agent.token })).s === 409, 'cannot mark attended before approval');
+  ok((await call(`/visits/${vid}/decision`, { method: 'PATCH', token: admin.token, body: { decision: 'maybe' } })).s === 400, 'bad decision rejected');
+  ok((await call(`/visits/${vid}/decision`, { method: 'PATCH', token: admin.token, body: { decision: 'approved', note: 'ok' } })).s === 200, 'admin approves the visit');
+  ok((await call(`/visits/${vid}/decision`, { method: 'PATCH', token: admin.token, body: { decision: 'rejected' } })).s === 409, 'visit decided only once');
+  ok((await call('/notifications', { token: client.token })).j.items.some((n) => n.type === 'visit_approved'), 'client notified of approval');
+  ok((await call(`/visits/${vid}/attended`, { method: 'PATCH', token: other.token })).s === 403, 'client cannot confirm attendance');
+  ok((await call(`/visits/${vid}/attended`, { method: 'PATCH', token: agent.token })).s === 200, 'agent confirms attendance');
+  r = await call('/visits', { method: 'POST', token: client.token, body: { propertyId: avail.id, visitAt: tomorrow } });
+  ok(r.s === 201, 'client can book again after the first is finished'); const vid2 = r.j.id;
+  ok((await call(`/visits/${vid2}/cancel`, { method: 'PATCH', token: other.token })).s === 404, 'another client cannot cancel it');
+  ok((await call(`/visits/${vid2}/cancel`, { method: 'PATCH', token: client.token })).s === 200, 'client cancels a visit');
   // dashboards
   r = await call('/agent/stats', { token: agent.token }); ok(r.s === 200 && r.j.monthly.length === 6, 'agent stats');
   r = await call('/admin/stats', { token: admin.token }); ok(r.s === 200 && r.j.users.total >= 6 && r.j.monthly.length === 6, 'admin stats');

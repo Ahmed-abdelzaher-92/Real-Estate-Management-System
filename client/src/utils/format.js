@@ -33,3 +33,15 @@ export function downloadCsv(filename, rows) {
   a.click();
   URL.revokeObjectURL(a.href);
 }
+
+/** Visit time is stored as local wall-clock 'YYYY-MM-DDTHH:mm' (no timezone), so show it without shifting. */
+export const fmtVisit = (v, lang) => {
+  if (!v) return '—';
+  const x = new Date(String(v).slice(0, 16));
+  return x.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+};
+export const nowLocalInput = (plusHours = 1) => {
+  const d = new Date(Date.now() + plusHours * 3600 * 1000); d.setMinutes(0, 0, 0);
+  const z = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`;
+};

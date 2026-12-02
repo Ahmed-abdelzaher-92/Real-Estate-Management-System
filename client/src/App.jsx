@@ -30,6 +30,10 @@ const AdminUsers = lazy(() => import('./pages/admin/Users'));
 const ActivityLogs = lazy(() => import('./pages/admin/Activity'));
 const AdminPayments = lazy(() => import('./pages/admin/Payments'));
 
+const Visits = lazy(() => import('./pages/shared/Visits'));
+const Notifications = lazy(() => import('./pages/shared/Notifications'));
+const Receipt = lazy(() => import('./pages/shared/Receipt'));
+
 function LoginPage() {
   const health = useAsync(() => healthApi.get().catch(() => null), []);
   return <AuthLogin demo={health.data?.driver === 'sqlite-demo'} />;
@@ -48,6 +52,9 @@ export default function App() {
           <Route element={<ProtectedRoute roles={['client']} />}>
             <Route path="/requests" element={<MyRequests />} />
             <Route path="/payments" element={<MyInstallments />} />
+            <Route path="/visits" element={<Visits role="client" />} />
+            <Route path="/notifications" element={<Notifications />} />
+            <Route path="/receipts/:id" element={<Receipt />} />
             <Route path="/favorites" element={<Favorites />} />
             <Route path="/profile" element={<Profile />} />
           </Route>
@@ -62,6 +69,9 @@ export default function App() {
             <Route path="edit/:id" element={<PropertyForm edit />} />
             <Route path="requests" element={<AgentRequests />} />
             <Route path="inquiries" element={<AgentInquiries />} />
+            <Route path="visits" element={<Visits role="agent" />} />
+            <Route path="notifications" element={<Notifications />} />
+            <Route path="receipts/:id" element={<Receipt />} />
             <Route path="profile" element={<Profile />} />
           </Route>
         </Route>
@@ -75,6 +85,9 @@ export default function App() {
             <Route path="users" element={<AdminUsers />} />
             <Route path="activity" element={<ActivityLogs />} />
             <Route path="payments" element={<AdminPayments />} />
+            <Route path="visits" element={<Visits role="admin" />} />
+            <Route path="notifications" element={<Notifications />} />
+            <Route path="receipts/:id" element={<Receipt />} />
             <Route path="profile" element={<Profile />} />
           </Route>
         </Route>

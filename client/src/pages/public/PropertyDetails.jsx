@@ -1,16 +1,16 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { inquiryApi, propertyApi, requestApi } from '../../services';
+import { inquiryApi, propertyApi, requestApi, visitApi } from '../../services';
 import { useAsync, useBusy } from '../../hooks/useAsync';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { Gallery } from '../../components/Gallery';
 import { FavButton } from '../../components/FavButton';
 import { Icon } from '../../components/ui/Icon';
-import { Button, Textarea } from '../../components/ui/Field';
+import { Button, Input, Textarea } from '../../components/ui/Field';
 import { Modal } from '../../components/ui/Modal';
 import { ErrorState, Loading, StatusBadge } from '../../components/ui/Display';
-import { initial } from '../../utils/format';
+import { initial, nowLocalInput } from '../../utils/format';
 
 function RequestModal({ p, onClose }) {
   const { t, toast, errMsg } = useUI();
@@ -45,6 +45,36 @@ function RequestModal({ p, onClose }) {
   );
 }
 
+function VisitModal({ p, onClose }) {
+  const { t, toast, errMsg } = useUI();
+  const nav = useNavigate();
+  const [at, setAt] = useState(nowLocalInput(24));
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const [submit, busy] = useBusy(async (e) => {
+    e.preventDefault(); setError('');
+    try {
+      await visitApi.create({ propertyId: p.id, visitAt: at, note: note.trim() || undefined });
+      toast.success(t.visitSent); onClose(); nav('/visits');
+    } catch (err) { setError(err.code === 'VALIDATION_ERROR' ? t.visitDateErr : errMsg(err)); }
+  });
+  return (
+    <Modal onClose={onClose} label={t.bookVisitTitle}>
+      <h3>{t.bookVisitTitle}</h3>
+      <p><b>{p.title}</b> — {p.location}</p>
+      {error && <div className="alert err" role="alert">{error}</div>}
+      <form onSubmit={submit}>
+        <Input id="visit-at" type="datetime-local" label={t.visitWhen} required value={at} min={nowLocalInput(0)} onChange={(e) => setAt(e.target.value)} help={t.visitHint} />
+        <Textarea id="visit-note" label={t.visitNote} rows="2" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+        <div className="row" style={{ marginTop: 8 }}>
+          <Button variant="ghost" type="button" onClick={onClose}>{t.cancel}</Button>
+          <Button variant="gold" type="submit" busy={busy}>{t.visitSend}</Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 export default function PropertyDetails() {
   const { id } = useParams();
   const { t, fmtEGP, fmtNum, toast, errMsg } = useUI();
@@ -52,6 +82,7 @@ export default function PropertyDetails() {
   const nav = useNavigate();
   const state = useAsync(() => propertyApi.get(id), [id]);
   const [showReq, setShowReq] = useState(false);
+  const [showVisit, setShowVisit] = useState(false);
   const [q, setQ] = useState('');
   const [ask, asking] = useBusy(async (e) => {
     e.preventDefault();
@@ -66,6 +97,11 @@ export default function PropertyDetails() {
     if (!user) { toast.error(t.loginFirst); nav('/login', { state: { from: `/properties/${id}` } }); return; }
     if (!isClient) { toast.error(t.clientsOnly); return; }
     setShowReq(true);
+  };
+  const visit = () => {
+    if (!user) { toast.error(t.loginFirst); nav('/login', { state: { from: `/properties/${id}` } }); return; }
+    if (!isClient) { toast.error(t.clientsOnly); return; }
+    setShowVisit(true);
   };
   return (
     <section className="section" style={{ marginTop: 24 }}>
@@ -110,6 +146,7 @@ export default function PropertyDetails() {
           </div>
           <div style={{ height: 18 }} />
           <Button variant="gold" className="btn-block" disabled={p.status !== 'available'} onClick={request}>{p.status === 'available' ? t.requestBtn : t.notAvailable}</Button>
+          {p.status === 'available' && <Button variant="navy" className="btn-block" style={{ marginTop: 10 }} onClick={visit}><Icon name="clock" size={18} /> {t.bookVisit}</Button>}
           {isClient && (
             <form onSubmit={ask} style={{ display: 'flex', gap: 8, marginTop: 14 }}>
               <input aria-label={t.askQuestion} placeholder={t.askQuestion} value={q} maxLength={500} onChange={(e) => setQ(e.target.value)}
@@ -119,6 +156,7 @@ export default function PropertyDetails() {
           )}
         </aside>
       </div>
+      {showVisit && <VisitModal p={p} onClose={() => setShowVisit(false)} />}
       {showReq && <RequestModal p={p} onClose={() => setShowReq(false)} />}
     </section>
   );

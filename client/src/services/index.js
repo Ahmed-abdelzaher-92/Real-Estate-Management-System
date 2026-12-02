@@ -70,3 +70,16 @@ export const adminApi = {
 };
 
 export const healthApi = { get: () => r('/health') };
+
+export const visitApi = {
+  list: () => r('/visits'),
+  create: (body) => r('/visits', { method: 'POST', body }),
+  decide: (id, decision, note) => r(`/visits/${id}/decision`, { method: 'PATCH', body: { decision, note } }),
+  cancel: (id) => r(`/visits/${id}/cancel`, { method: 'PATCH' }),
+  attended: (id) => r(`/visits/${id}/attended`, { method: 'PATCH' }),
+};
+export const notifApi = {
+  list: () => r('/notifications'),
+  read: (id) => r('/notifications/read', { method: 'POST', body: id ? { id } : {} }),
+};
+export const receiptApi = { get: (id) => r(`/payments/${id}/receipt`) };

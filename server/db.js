@@ -90,6 +90,12 @@ async function migrate() {
     ? path.join(__dirname, '..', 'db', 'schema.mysql.sql')
     : path.join(__dirname, '..', 'db', 'schema.sqlite.sql');
   await exec(fs.readFileSync(file, 'utf8'));
+  // Additive tables for visits and notifications. A failure here must never stop the site from starting:
+  // only those two features would be unavailable.
+  try {
+    const extra = path.join(__dirname, '..', 'db', usingMysql() ? 'schema.extras.mysql.sql' : 'schema.extras.sqlite.sql');
+    if (fs.existsSync(extra)) await exec(fs.readFileSync(extra, 'utf8'));
+  } catch (e) { console.error('[migrate] extras (visits/notifications) not created:', e.message); }
 }
 
 module.exports = { init, usingMysql, all, get, run, exec, migrate };

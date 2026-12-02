@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/ui/Icon';
+import { NotifBell } from '../components/NotifBell';
 import { ChatWidget } from '../components/ChatWidget';
 import { useAuth } from '../context/AuthContext';
 import { useUI } from '../context/UIContext';
@@ -16,7 +17,7 @@ function TopNav() {
   const items = [
     ['/', t.home, true],
     ['/search', t.search],
-    ...(user?.role === 'client' ? [['/favorites', t.favorites], ['/requests', t.myRequests], ['/payments', t.payments]] : []),
+    ...(user?.role === 'client' ? [['/favorites', t.favorites], ['/requests', t.myRequests], ['/visits', t.myVisits], ['/payments', t.payments]] : []),
     ...(user?.role === 'agent' ? [['/agent', t.dashboard]] : []),
     ...(user?.role === 'admin' ? [['/admin', t.dashboard]] : []),
   ];
@@ -34,6 +35,7 @@ function TopNav() {
           <button className="btn btn-ghost btn-sm desk" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} aria-label={t.switchLang}><Icon name="globe" size={16} /> {t.langBtn}</button>
           {user ? (
             <>
+              <NotifBell />
               <Link className="btn btn-ghost btn-sm desk" to="/profile"><Icon name="user" size={16} /> {user.full_name.split(' ')[0]}</Link>
               <button className="btn btn-ghost btn-sm desk" onClick={out}>{t.logout}</button>
             </>

@@ -265,3 +265,32 @@ table.data td.actions .btn + .btn { margin-inline-start: 6px; }
 .imp-result { text-align: start; background: var(--bg); border-radius: var(--r-control); padding: 10px 14px; }
 .imp-result p { margin: 0 0 4px; }
 .imp-errs { margin: 6px 0 0; padding-inline-start: 20px; font-size: .88rem; color: var(--bad); }
+
+/* ---- visits, notifications, receipt ---- */
+.pill.attended { color: var(--ok); background: var(--ok-soft); }
+.pill.cancelled { color: var(--muted, #6b7280); background: var(--line, #e5e7eb); }
+.bell { position: relative; }
+.bell-badge { position: absolute; top: 0; inset-inline-end: 0; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--bad); color: #fff; font-size: .7rem; font-weight: 700; display: grid; place-items: center; line-height: 1; }
+.notif-list { list-style: none; margin: 0; padding: 0; }
+.notif { display: flex; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); align-items: flex-start; }
+.notif:last-child { border-bottom: 0; }
+.notif.unread { background: var(--warn-soft); }
+.notif .ic { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--line); color: var(--navy, #1f2d4d); }
+.notif.installment_overdue .ic, .notif.visit_rejected .ic { background: var(--bad-soft, #fde8e8); color: var(--bad); }
+.notif.visit_approved .ic, .notif.payment_received .ic { background: var(--ok-soft); color: var(--ok); }
+.notif .tx { display: flex; flex-direction: column; gap: 2px; line-height: 1.6; }
+.notif .tx small { color: var(--muted, #6b7280); }
+.receipt-wrap { max-width: 640px; }
+.receipt { background: #fff; border: 1.5px solid var(--line); border-radius: 14px; padding: 28px; }
+.receipt header { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 2px solid var(--gold, #c9a24b); padding-bottom: 14px; margin-bottom: 14px; }
+.receipt header h2 { margin: 0; font-size: 1.25rem; }
+.receipt .rb { display: flex; gap: 8px; align-items: center; font-size: 1.2rem; }
+.receipt .rno { font-weight: 700; color: var(--muted, #6b7280); }
+.receipt .rtotal { display: flex; justify-content: space-between; align-items: center; margin: 14px 0; padding: 14px 16px; background: var(--ok-soft); border-radius: 10px; font-size: 1.2rem; }
+.receipt .rnote { font-size: .85rem; margin: 14px 0 0; }
+@media print {
+  .topnav, .sidenav, .work-top, .site-footer, .chat-widget, .chat-fab, .no-print, .skip-link, .toasts { display: none !important; }
+  .work { display: block !important; }
+  body { background: #fff !important; }
+  .receipt { border: 1px solid #999; box-shadow: none; }
+}
