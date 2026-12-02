@@ -74,7 +74,9 @@ async function exec(script) {
   if (driver === 'mysql') {
     const conn = await pool.getConnection();
     try {
-      const statements = script.split(/;\s*[\r\n]+/).map(s => s.trim()).filter(s => s && !s.startsWith('--'));
+      const statements = script.split(/;\s*[\r\n]+/)
+        .map(s => s.split('\n').filter(l => !l.trim().startsWith('--')).join('\n').trim())
+        .filter(s => s);
       for (const st of statements) await conn.query(st);
     } finally { conn.release(); }
     return;
