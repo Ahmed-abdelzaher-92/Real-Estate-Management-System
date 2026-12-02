@@ -13,7 +13,9 @@ const multer = require('multer');
 const db = require('./db');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'rems-dev-secret-change-me';
-const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, 'uploads');
+// Vercel functions run on a read-only filesystem; /tmp is the only writable path.
+const UPLOAD_DIR = process.env.UPLOAD_DIR
+  || (process.env.VERCEL ? '/tmp/rems-uploads' : path.join(__dirname, 'uploads'));
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
@@ -216,7 +218,7 @@ app.patch('/api/properties/:id/status', authRequired, requireRole('agent'), asyn
 
 /* ------------------------------- media uploads -------------------------------- */
 
-fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+try { fs.mkdirSync(UPLOAD_DIR, { recursive: true }); } catch { /* read-only fs: uploads disabled */ }
 const upload = multer({
   storage: multer.diskStorage({
     destination: (req, file, cb) => cb(null, UPLOAD_DIR),
