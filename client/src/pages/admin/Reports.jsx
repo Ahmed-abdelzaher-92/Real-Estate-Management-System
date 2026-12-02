@@ -9,7 +9,9 @@ import { Icon } from '../../components/ui/Icon';
 import { downloadCsv, monthLabel } from '../../utils/format';
 
 export default function AdminReports() {
-  const { t, fmtEGP, fmtNum, lang } = useUI();
+  const { t, fmtEGP, fmtNum, lang, toast, errMsg } = useUI();
+  const [xbusy, setXbusy] = React.useState(false);
+  const exportXlsx = async () => { setXbusy(true); try { await reportApi.exportXlsx(lang); } catch (e) { toast.error(errMsg(e)); } finally { setXbusy(false); } };
   const stats = useAsync(() => dashboardApi.admin(), []);
   const props = useAsync(() => reportApi.properties(), []);
   const clients = useAsync(() => reportApi.clients(), []);
@@ -21,7 +23,7 @@ export default function AdminReports() {
   return (
     <>
       <PageHeader title={t.reportsAnalytics} sub={t.reportsSub}
-        actions={<Button variant="ghost" onClick={exportClients} disabled={!clients.data?.length}><Icon name="download" size={18} /> {t.exportCsv}</Button>} />
+        actions={<><Button variant="ghost" onClick={exportClients} disabled={!clients.data?.length}><Icon name="download" size={18} /> {t.exportCsv}</Button><Button variant="navy" onClick={exportXlsx} busy={xbusy}><Icon name="download" size={18} /> {t.exportXlsx}</Button></>} />
       <AsyncBoundary state={props} skeleton={<Loading height={160} />}>
         {(p) => (
           <>

@@ -1,4 +1,13 @@
 export default {
+  chatOpen: 'Open the assistant', chatTitle: 'Site assistant', chatSub: 'Quick answers about the site', chatPlaceholder: 'Type your question',
+  exportXlsx: 'Export report (Excel)',
+  imp_btn: 'Import from Excel', imp_title: 'Import properties from Excel', imp_hint: 'Download the template, fill one row per property, and upload it here. The file is checked first and nothing is saved until you confirm.',
+  imp_template: 'Download template', imp_choose: 'Choose file', imp_row: 'Row', imp_none: 'No valid rows to import.',
+  imp_valid: (n) => `${n} properties ready to import`, imp_errors: (n) => `${n} errors`, imp_confirm: (n) => (n ? `Import ${n} properties` : 'Import'),
+  imp_done: (n) => `Imported ${n} properties. They are now Available.`,
+  imp_f_title: 'Title', imp_f_location: 'Location', imp_f_type: 'Type', imp_f_price: 'Price', imp_f_bedrooms: 'Bedrooms', imp_f_bathrooms: 'Bathrooms', imp_f_area_m2: 'Area', imp_f_description: 'Description',
+  imp_r_missing: 'required', imp_r_invalid: 'invalid value', imp_r_duplicate: 'already registered',
+  err_INVALID_FILE: 'Please upload a valid Excel (.xlsx) file.', err_MISSING_COLUMNS: 'The file is missing required columns (title, location, type, price). Use the template.', err_TOO_MANY_ROWS: 'At most 500 rows per file.',
   // navigation / shell
   home: 'Home', search: 'Search', myRequests: 'My Requests', payments: 'Payments', favorites: 'Favorites', profile: 'Profile',
   login: 'Log in', signup: 'Sign up', logout: 'Log out', dashboard: 'Dashboard', menu: 'Menu', mainNav: 'Main navigation',

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/ui/Icon';
+import { ChatWidget } from '../components/ChatWidget';
 import { useAuth } from '../context/AuthContext';
 import { useUI } from '../context/UIContext';
 import { initial } from '../utils/format';
@@ -53,6 +54,7 @@ export function DashboardLayout({ kind }) {
           <button className="btn btn-ghost btn-icon menu-btn" onClick={() => setOpen(true)} aria-label={t.menu} aria-expanded={open}><Icon name="menu" size={22} /></button>
         </div>
         <main id="content"><Outlet /></main>
+        <ChatWidget />
       </div>
     </div>
   );

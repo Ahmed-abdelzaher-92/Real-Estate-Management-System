@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ImportModal } from '../../components/ImportModal';
 import { propertyApi } from '../../services';
 import { useAsync, useDebounced } from '../../hooks/useAsync';
 import { useAuth } from '../../context/AuthContext';
@@ -16,6 +17,7 @@ export default function ManageProperties() {
   const [status, setStatus] = useState('all');
   const [page, setPage] = useState(1);
   const [del, setDel] = useState(null);
+  const [imp, setImp] = useState(false);
   const dq = useDebounced(q);
   const state = useAsync(() => propertyApi.list({ agentId: user.id, status, location: dq, page, pageSize: 8 }), [status, dq, page]);
   const pages = state.data ? Math.max(1, Math.ceil(state.data.total / 8)) : 1;
@@ -42,7 +44,7 @@ export default function ManageProperties() {
   ];
   return (
     <>
-      <PageHeader title={t.manageProperties} sub={t.manageSub} actions={<Link to="/agent/new" className="btn btn-gold"><span aria-hidden="true">+</span> {t.registerProperty}</Link>} />
+      <PageHeader title={t.manageProperties} sub={t.manageSub} actions={<><Button variant="ghost" onClick={() => setImp(true)}><Icon name="upload" size={18} /> {t.imp_btn}</Button><Link to="/agent/new" className="btn btn-gold"><span aria-hidden="true">+</span> {t.registerProperty}</Link></>} />
       <div className="panel">
         <div className="filters">
           <div className="field search-input"><label htmlFor="mp-q" className="sr-only">{t.search}</label><Icon name="search" size={18} className="icon-lead" />
@@ -57,6 +59,7 @@ export default function ManageProperties() {
           {(d) => <><DataTable columns={cols} rows={d.items} /><Pagination page={page} pages={pages} onChange={setPage} /></>}
         </AsyncBoundary>
       </div>
+      {imp && <ImportModal onClose={() => setImp(false)} onDone={state.reload} />}
       {del && <ConfirmDialog tone="bad" title={t.deleteQ} body={`${del.title} — ${t.deleteExplain}`} yesLabel={t.yesDelete} onYes={remove} onClose={() => setDel(null)} />}
     </>
   );

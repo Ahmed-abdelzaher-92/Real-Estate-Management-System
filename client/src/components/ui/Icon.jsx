@@ -41,6 +41,8 @@ const P = {
   key: <><circle cx="8" cy="15" r="4" /><path d="m11 12 9-9M16 7l3 3" /></>,
   inbox: <><path d="M3 13l3-8h12l3 8v6H3v-6Z" /><path d="M3 13h5l1 3h6l1-3h5" /></>,
   star: <path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3Z" />,
+  chat: <><path d="M4 5h16v11H9l-5 4z" /><path d="M8.5 10h7M8.5 13h4" /></>,
+  send: <path d="M4 12 20 4l-4 16-4-6.5z M12 13.5 20 4" />,
 };
 
 export function Icon({ name, size = 18, className, style }) {

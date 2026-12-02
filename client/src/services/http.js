@@ -39,3 +39,23 @@ export async function request(path, { method = 'GET', body, formData, params } =
   }
   return data;
 }
+
+/** Downloads a protected file (e.g. an .xlsx report) with the login token and saves it in the browser. */
+export async function downloadFile(path, { params, filename } = {}) {
+  const token = getToken();
+  let url = `/api${path}`;
+  if (params) url += (url.includes('?') ? '&' : '?') + new URLSearchParams(params).toString();
+  let res;
+  try { res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} }); }
+  catch { throw new ApiError('Network error', { code: 'NETWORK' }); }
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new ApiError(data?.error?.message || `Request failed (${res.status})`, { code: data?.error?.code || 'UNKNOWN', status: res.status });
+  }
+  const blob = await res.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename || 'download';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}

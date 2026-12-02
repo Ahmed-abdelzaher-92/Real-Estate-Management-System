@@ -1,4 +1,4 @@
-import { request as r } from './http';
+import { request as r, downloadFile } from './http';
 
 export const authApi = {
   login: (body) => r('/auth/login', { method: 'POST', body }),
@@ -17,6 +17,8 @@ export const propertyApi = {
   setStatus: (id, status) => r(`/properties/${id}/status`, { method: 'PATCH', body: { status } }),
   uploadImage: (id, file) => { const fd = new FormData(); fd.append('file', file); return r(`/properties/${id}/images`, { method: 'POST', formData: fd }); },
   deleteImage: (id, imageId) => r(`/properties/${id}/images/${imageId}`, { method: 'DELETE' }),
+  importXlsx: (file, dryRun) => { const fd = new FormData(); fd.append('file', file); return r('/properties/import', { method: 'POST', formData: fd, params: dryRun ? { dryRun: 1 } : undefined }); },
+  template: (lang) => downloadFile('/properties/import/template.xlsx', { params: { lang }, filename: `rems-properties-template-${lang}.xlsx` }),
   coverImage: (id, imageId) => r(`/properties/${id}/images/${imageId}/cover`, { method: 'PATCH' }),
 };
 
@@ -53,6 +55,7 @@ export const reportApi = {
   properties: () => r('/reports/properties'),
   clients: () => r('/reports/clients'),
   payments: () => r('/reports/payments'),
+  exportXlsx: (lang) => downloadFile('/reports/export.xlsx', { params: { lang }, filename: `rems-report-${lang}.xlsx` }),
 };
 
 export const dashboardApi = {

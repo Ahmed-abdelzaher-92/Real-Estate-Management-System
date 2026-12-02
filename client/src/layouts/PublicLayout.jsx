@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/ui/Icon';
+import { ChatWidget } from '../components/ChatWidget';
 import { useAuth } from '../context/AuthContext';
 import { useUI } from '../context/UIContext';
 
@@ -65,6 +66,7 @@ export function PublicLayout() {
       <a href="#content" className="skip-link">{t.skipToContent}</a>
       <TopNav />
       <main id="content"><Outlet /></main>
+      <ChatWidget />
       <footer className="site-footer"><b>REMS</b> · {t.tagline} · Tanta, Egypt</footer>
     </>
   );

@@ -1,4 +1,13 @@
 export default {
+  chatOpen: 'افتح المساعد', chatTitle: 'مساعد الموقع', chatSub: 'إجابات سريعة عن الموقع', chatPlaceholder: 'اكتب سؤالك هنا',
+  exportXlsx: 'تصدير التقرير (Excel)',
+  imp_btn: 'استيراد من Excel', imp_title: 'استيراد عقارات من Excel', imp_hint: 'حمّل القالب واملأه (صف لكل عقار)، وارفعه هنا. هنراجع الملف الأول ومش هيتحفظ حاجة إلا بعد تأكيدك.',
+  imp_template: 'تحميل القالب', imp_choose: 'اختيار ملف', imp_row: 'صف', imp_none: 'مفيش صفوف صحيحة للاستيراد.',
+  imp_valid: (n) => `${n} عقار جاهز للاستيراد`, imp_errors: (n) => `${n} خطأ`, imp_confirm: (n) => (n ? `استيراد ${n} عقار` : 'استيراد'),
+  imp_done: (n) => `تم استيراد ${n} عقار وأصبحت متاحة.`,
+  imp_f_title: 'العنوان', imp_f_location: 'الموقع', imp_f_type: 'النوع', imp_f_price: 'السعر', imp_f_bedrooms: 'غرف النوم', imp_f_bathrooms: 'الحمامات', imp_f_area_m2: 'المساحة', imp_f_description: 'الوصف',
+  imp_r_missing: 'مطلوب', imp_r_invalid: 'قيمة غير صحيحة', imp_r_duplicate: 'مسجل قبل كده',
+  err_INVALID_FILE: 'الملف لازم يكون Excel بصيغة xlsx وسليم.', err_MISSING_COLUMNS: 'الملف ناقصه أعمدة مطلوبة (العنوان، الموقع، النوع، السعر). استخدم القالب.', err_TOO_MANY_ROWS: 'الحد الأقصى 500 صف في الملف.',
   home: 'الرئيسية', search: 'البحث', myRequests: 'طلباتي', payments: 'المدفوعات', favorites: 'المفضلة', profile: 'الملف الشخصي',
   login: 'تسجيل الدخول', signup: 'إنشاء حساب', logout: 'تسجيل الخروج', dashboard: 'لوحة التحكم', menu: 'القائمة', mainNav: 'التنقل الرئيسي',
   skipToContent: 'انتقل إلى المحتوى', switchLang: 'تغيير اللغة', langBtn: 'EN', tagline: 'نظام إدارة العقارات',

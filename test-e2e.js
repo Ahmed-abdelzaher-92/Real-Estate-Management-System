@@ -62,6 +62,55 @@ const login = async (e, p) => (await call('/auth/login', { method: 'POST', body:
   // delete a fresh property
   r = await call('/properties', { method: 'POST', token: agent.token, body: { title: 'Delete Me', location: 'X', type: 'studio', price: 1000 } });
   ok((await call(`/properties/${r.j.id}`, { method: 'DELETE', token: agent.token })).s === 204, 'agent deletes unrequested property');
+  // ---- Excel export / import ----
+  const ExcelJS = require('exceljs');
+  const raw = async (path, { method = 'GET', token, form } = {}) => {
+    const rr = await fetch(B + path, { method, headers: token ? { Authorization: 'Bearer ' + token } : {}, body: form });
+    return { s: rr.status, ct: rr.headers.get('content-type') || '', buf: Buffer.from(await rr.arrayBuffer()) };
+  };
+  for (const lang of ['ar', 'en']) {
+    const x = await raw(`/reports/export.xlsx?lang=${lang}`, { token: admin.token });
+    ok(x.s === 200 && x.ct.includes('spreadsheetml') && x.buf[0] === 0x50 && x.buf[1] === 0x4b, `admin exports .xlsx report (${lang})`);
+    const wbx = new ExcelJS.Workbook(); await wbx.xlsx.load(x.buf);
+    ok(wbx.worksheets.length === 4 && wbx.worksheets[1].rowCount > 5, `report has 4 sheets with data (${lang})`);
+    if (lang === 'ar') ok(wbx.worksheets[1].views[0].rightToLeft === true && wbx.worksheets[1].getRow(1).getCell(2).value === 'العنوان', 'Arabic report is right-to-left with Arabic headings');
+  }
+  ok((await raw('/reports/export.xlsx', { token: agent.token })).s === 403, 'agent cannot export admin report');
+  ok((await raw('/reports/export.xlsx', { token: client.token })).s === 403, 'client cannot export admin report');
+  ok((await raw('/reports/export.xlsx')).s === 401, 'export needs login');
+  const tpl = await raw('/properties/import/template.xlsx?lang=ar', { token: agent.token });
+  ok(tpl.s === 200 && tpl.ct.includes('spreadsheetml'), 'agent downloads import template');
+  ok((await raw('/properties/import/template.xlsx', { token: client.token })).s === 403, 'client cannot download import template');
+  const mkXlsx = async (rows, headers = ['العنوان / Title', 'الموقع / Location', 'النوع / Type', 'السعر / Price', 'غرف النوم / Bedrooms', 'الحمامات / Bathrooms', 'المساحة / Area', 'الوصف / Description']) => {
+    const w = new ExcelJS.Workbook(); const sh = w.addWorksheet('P'); sh.addRow(headers); rows.forEach((r) => sh.addRow(r)); return Buffer.from(await w.xlsx.writeBuffer());
+  };
+  const upload = (buf, token, q = '') => { const fd = new FormData(); fd.append('file', new Blob([buf]), 'p.xlsx'); return raw('/properties/import' + q, { method: 'POST', token, form: fd }); };
+  const stamp = Date.now();
+  const good = await mkXlsx([
+    [`Import A ${stamp}`, 'Tanta - Test', 'شقة', 1500000, 3, 2, 120, 'first'],
+    [`Import B ${stamp}`, 'Mansoura - Test', 'villa', '٢٬٥٠٠٬٠٠٠', '', '', '', ''],
+    ['', 'Tanta', 'شقة', 100000, '', '', '', ''],            // missing title
+    [`Import C ${stamp}`, 'Tanta', 'castle', 100000, '', '', '', ''], // bad type
+    [`Import D ${stamp}`, 'Tanta', 'studio', -5, '', '', '', ''],      // bad price
+    [`Import A ${stamp}`, 'Tanta - Test', 'duplex', 900000, '', '', '', ''], // duplicate of row 2 in same file
+  ]);
+  let imp = await upload(good, agent.token, '?dryRun=1'); let j = JSON.parse(imp.buf.toString());
+  ok(imp.s === 200 && j.dryRun && j.valid === 2 && j.imported === 0 && j.errorCount === 4, 'import dry run: 2 valid, 4 errors, nothing saved');
+  ok(j.errors.some((e) => e.row === 4 && e.field === 'title' && e.reason === 'missing') && j.errors.some((e) => e.row === 7 && e.reason === 'duplicate'), 'import errors name row and field');
+  const before = (await call('/properties?status=all&pageSize=50&location=Import%20A%20' + stamp)).j.total;
+  ok(before === 0, 'dry run saved nothing');
+  imp = await upload(good, agent.token); j = JSON.parse(imp.buf.toString());
+  ok(imp.s === 201 && j.imported === 2, 'import saves the 2 valid rows');
+  r = await call('/properties?status=all&pageSize=50&location=' + encodeURIComponent('Import ') );
+  const mine = r.j.items.filter((p) => String(p.title).includes(String(stamp)));
+  ok(mine.length === 2 && mine.every((p) => p.status === 'available' && p.agent_id === agent.user.id), 'imported properties are available and owned by the agent');
+  ok(mine.find((p) => p.title.startsWith('Import B')).price === 2500000 && mine.find((p) => p.title.startsWith('Import A')).type === 'apartment', 'Arabic digits and Arabic type names are understood');
+  imp = await upload(good, agent.token, '?dryRun=1'); j = JSON.parse(imp.buf.toString());
+  ok(j.valid === 0 && j.errors.filter((e) => e.reason === 'duplicate').length >= 2, 're-importing the same file is blocked as duplicates');
+  ok((await upload(good, client.token)).s === 403, 'client cannot import');
+  ok((await upload(Buffer.from('not an excel file'), agent.token)).s === 400, 'non-xlsx upload rejected');
+  ok((await upload(await mkXlsx([['x']], ['Foo', 'Bar']), agent.token)).s === 400, 'file without required columns rejected');
+  for (const p of mine) await call(`/properties/${p.id}`, { method: 'DELETE', token: agent.token });
   // register validation
   ok((await call('/auth/register', { method: 'POST', body: { full_name: 'T', email: 'bad', phone: '1', password: 'x' } })).s === 400, 'register validation');
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

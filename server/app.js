@@ -702,6 +702,9 @@ app.get('/api/reports/payments', authRequired, requireRole('admin'), async (req,
   });
 });
 
+// Excel export (admin report) and import (agent properties)
+require('./excel').install(app, { authRequired, requireRole, err, db, PROPERTY_SELECT, validatePropertyInput, audit, now, numOrNull });
+
 /* ------------------------------ dashboards & admin ----------------------------- */
 
 const toMap = (rows, key) => Object.fromEntries(rows.map((r) => [r[key], Number(r.c)]));
