@@ -6,6 +6,7 @@
  */
 const db = require('./db');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 
 const now = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
 const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().replace('T', ' ').slice(0, 19);
@@ -22,13 +23,30 @@ async function main() {
   await wipe();
 
   const hash = (pw) => bcrypt.hashSync(pw, 10);
+  // Production (MySQL) never ships the documented demo passwords: each account
+  // gets a unique strong password from env (REMS_*_PASSWORD) or one generated
+  // here and printed once. Local/dev (SQLite) keeps the demo accounts.
+  const isProd = db.usingMysql();
+  const gen = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    const b = crypto.randomBytes(14);
+    let s = '';
+    for (let i = 0; i < 14; i++) s += chars[b[i] % chars.length];
+    return s + '#' + (10 + (crypto.randomBytes(1)[0] % 89));
+  };
+  const prodPw = {};
+  const pw = (key, demo) => {
+    if (!isProd) return demo;
+    prodPw[key] = process.env['REMS_' + key.toUpperCase() + '_PASSWORD'] || gen();
+    return prodPw[key];
+  };
   const users = [
-    ['Hossam Ramadan', 'admin@rems.app', '01000000001', hash('Admin@123'), 'admin', null, 'Tanta Office'],
-    ['Mona Adel', 'mona@rems.app', '01000000002', hash('Agent@123'), 'agent', null, 'Tanta'],
-    ['Khaled Samy', 'khaled@rems.app', '01000000003', hash('Agent@123'), 'agent', null, 'Tanta'],
-    ['Ahmed Abdelzaher', 'ahmed@example.com', '01503809695', hash('Client@123'), 'client', '29907190123456', 'Tanta - El Geish Street'],
-    ['Sara Mahmoud', 'sara@example.com', '01000000005', hash('Client@123'), 'client', '29801020123456', 'Tanta - Segar Area'],
-    ['Omar Khaled', 'omar@example.com', '01000000006', hash('Client@123'), 'client', null, 'Tanta - Stadium District'],
+    ['Hossam Ramadan', 'admin@rems.app', '01000000001', hash(pw('admin', 'Admin@123')), 'admin', null, 'Tanta Office'],
+    ['Mona Adel', 'mona@rems.app', '01000000002', hash(pw('agent1', 'Agent@123')), 'agent', null, 'Tanta'],
+    ['Khaled Samy', 'khaled@rems.app', '01000000003', hash(pw('agent2', 'Agent@123')), 'agent', null, 'Tanta'],
+    ['Ahmed Abdelzaher', 'ahmed@example.com', '01503809695', hash(pw('client1', 'Client@123')), 'client', '29907190123456', 'Tanta - El Geish Street'],
+    ['Sara Mahmoud', 'sara@example.com', '01000000005', hash(pw('client2', 'Client@123')), 'client', '29801020123456', 'Tanta - Segar Area'],
+    ['Omar Khaled', 'omar@example.com', '01000000006', hash(pw('client3', 'Client@123')), 'client', null, 'Tanta - Stadium District'],
   ];
   const uids = [];
   for (const u of users) {
@@ -106,7 +124,13 @@ async function main() {
   await db.run('INSERT INTO customer_inquiries (client_id, property_id, message, state, created_at) VALUES (?,?,?,?,?)',
     [saraId, p4, 'Is the price negotiable?', 'open', daysAgo(1)]);
 
-  console.log('Seeded. Users: admin@rems.app / Admin@123, mona@rems.app / Agent@123, ahmed@example.com / Client@123');
+  if (isProd) {
+    console.log('Seeded PRODUCTION database with unique credentials (store these privately, they are not shown again):');
+    const emails = { admin: 'admin@rems.app', agent1: 'mona@rems.app', agent2: 'khaled@rems.app', client1: 'ahmed@example.com', client2: 'sara@example.com', client3: 'omar@example.com' };
+    for (const [k, v] of Object.entries(prodPw)) console.log(`  ${emails[k]} / ${v}`);
+  } else {
+    console.log('Seeded local demo database. Demo accounts (local only): admin@rems.app / Admin@123, mona@rems.app / Agent@123, khaled@rems.app / Agent@123, ahmed@example.com / Client@123');
+  }
 }
 
 main().then(() => process.exit(0)).catch((e) => { console.error(e); process.exit(1); });

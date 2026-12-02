@@ -32,7 +32,12 @@ npm run dev:server   # API on :3001
 npm run dev:client   # React on :5173 (proxies /api to :3001)
 ```
 
-### Demo accounts
+### Demo accounts (local development only)
+
+These accounts exist only in the local SQLite demo database. A production
+seed (MySQL) gives every account a unique strong password instead - it is
+printed once when `npm run seed` runs, or taken from `REMS_*_PASSWORD`
+environment variables. Never use the demo passwords in production.
 
 | Role   | Email              | Password   |
 | ------ | ------------------ | ---------- |
