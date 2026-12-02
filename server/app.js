@@ -18,7 +18,32 @@ const UPLOAD_DIR = process.env.UPLOAD_DIR
   || (process.env.VERCEL ? '/tmp/rems-uploads' : path.join(__dirname, 'uploads'));
 
 const app = express();
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
 app.use(express.json({ limit: '1mb' }));
+
+// Basic security headers (no extra dependency).
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
+
+if (!process.env.JWT_SECRET && (process.env.VERCEL || process.env.NODE_ENV === 'production')) {
+  console.warn('[security] JWT_SECRET is not set - using the built-in development secret. Set JWT_SECRET in the environment.');
+}
+
+// Express 4 does not catch rejected promises from async handlers; forward them to the error middleware.
+for (const m of ['get', 'post', 'put', 'patch', 'delete']) {
+  const orig = app[m].bind(app);
+  app[m] = (p, ...handlers) => {
+    if (m === 'get' && handlers.length === 0) return orig(p);
+    return orig(p, ...handlers.map((fn) => (typeof fn !== 'function' || fn.length === 4 ? fn
+      : (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next))));
+  };
+}
 
 /* ---------------------------------- helpers ---------------------------------- */
 
@@ -32,16 +57,47 @@ function sign(user) {
   return jwt.sign({ id: user.id, role: user.role, name: user.full_name }, JWT_SECRET, { expiresIn: '7d' });
 }
 
-function authRequired(req, res, next) {
+async function authRequired(req, res, next) {
   const h = req.headers.authorization || '';
   const token = h.startsWith('Bearer ') ? h.slice(7) : null;
   if (!token) return err(res, 401, 'UNAUTHORIZED', 'Login required.');
+  let payload;
   try {
-    req.user = jwt.verify(token, JWT_SECRET);
-    next();
+    payload = jwt.verify(token, JWT_SECRET);
   } catch {
     return err(res, 401, 'UNAUTHORIZED', 'Session expired, please log in again.');
   }
+  // Re-check the account on every request so a disabled user or changed role takes effect at once.
+  const u = await db.get('SELECT id, role, full_name, is_active FROM users WHERE id = ?', [payload.id]);
+  if (!u) return err(res, 401, 'UNAUTHORIZED', 'Session expired, please log in again.');
+  if (!u.is_active) return err(res, 403, 'FORBIDDEN', 'This account is disabled.');
+  req.user = { id: u.id, role: u.role, name: u.full_name };
+  next();
+}
+
+// Tiny in-memory throttle for login attempts (best effort; per server instance).
+const attempts = new Map();
+function throttled(key) {
+  const nowMs = Date.now();
+  const rec = (attempts.get(key) || []).filter((t) => nowMs - t < 15 * 60 * 1000);
+  attempts.set(key, rec);
+  return rec.length >= 10;
+}
+const noteFailure = (key) => attempts.set(key, [...(attempts.get(key) || []), Date.now()]);
+
+const monthKey = (v) => (v instanceof Date ? v.toISOString() : String(v)).slice(0, 7);
+function lastMonths(n) {
+  const out = [];
+  const d = new Date();
+  for (let i = n - 1; i >= 0; i--) {
+    out.push(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1)).toISOString().slice(0, 7));
+  }
+  return out;
+}
+function pageParams(req, def = 20) {
+  const page = Math.max(1, parseInt(req.query.page) || 1);
+  const pageSize = Math.min(100, Math.max(1, parseInt(req.query.pageSize) || def));
+  return { page, pageSize, offset: (page - 1) * pageSize };
 }
 
 const requireRole = (...roles) => (req, res, next) => {
@@ -75,6 +131,12 @@ function validatePropertyInput(b) {
     d.push({ field: 'price', message: 'Price looks too large - probably a typing error.' });
   if (b.description && String(b.description).length > 2000)
     d.push({ field: 'description', message: 'Description max 2000 characters.' });
+  for (const [f, label, max] of [['bedrooms', 'Bedrooms', 50], ['bathrooms', 'Bathrooms', 50], ['area_m2', 'Area', 100000]]) {
+    if (b[f] !== undefined && b[f] !== null && b[f] !== '') {
+      const v = Number(b[f]);
+      if (!Number.isInteger(v) || v < 0 || v > max) d.push({ field: f, message: `${label} must be a whole number between 0 and ${max}.` });
+    }
+  }
   return d;
 }
 
@@ -88,15 +150,18 @@ app.post('/api/auth/register', async (req, res) => {
   if (!isEmail(email || '')) details.push({ field: 'email', message: 'A valid email is required.' });
   if (!isPhone(String(phone || ''))) details.push({ field: 'phone', message: 'Phone must be digits only (7-15).' });
   if (!password || String(password).length < 8) details.push({ field: 'password', message: 'Password must be at least 8 characters.' });
+  if (national_id && !/^\d{14}$/.test(String(national_id))) details.push({ field: 'national_id', message: 'National ID must be 14 digits.' });
   if (details.length) return err(res, 400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', details);
 
   const existing = await db.get('SELECT id FROM users WHERE email = ?', [email]);
-  if (existing) return err(res, 409, 'EMAIL_TAKEN', 'This email is already registered.');
+  if (existing) return err(res, 409, 'EMAIL_TAKEN', 'This email is already registered.', [{ field: 'email', message: 'This email is already registered.' }]);
+  if (national_id && await db.get('SELECT id FROM users WHERE national_id = ?', [String(national_id)]))
+    return err(res, 409, 'NATIONAL_ID_TAKEN', 'This National ID is already registered.', [{ field: 'national_id', message: 'This National ID is already registered.' }]);
 
   const hash = await bcrypt.hash(String(password), 10);
   const { insertId } = await db.run(
     'INSERT INTO users (full_name, email, phone, password_hash, role, national_id, address, created_at) VALUES (?,?,?,?,?,?,?,?)',
-    [String(full_name).trim(), email, String(phone), hash, 'client', national_id || null, address || null, now()]);
+    [String(full_name).trim(), email, String(phone), hash, 'client', national_id ? String(national_id) : null, address || null, now()]);
   const user = await db.get('SELECT id, full_name, email, phone, role, national_id, address FROM users WHERE id = ?', [insertId]);
   await audit(insertId, 'register', 'user', insertId);
   res.status(201).json({ token: sign(user), user });
@@ -106,9 +171,14 @@ app.post('/api/auth/register', async (req, res) => {
 app.post('/api/auth/login', async (req, res) => {
   const { email, password } = req.body || {};
   if (!email || !password) return err(res, 400, 'VALIDATION_ERROR', 'Email and password are required.');
+  const key = `${req.ip}|${String(email).toLowerCase()}`;
+  if (throttled(key)) return err(res, 429, 'TOO_MANY_ATTEMPTS', 'Too many failed attempts. Try again in a few minutes.');
   const user = await db.get('SELECT * FROM users WHERE email = ?', [email]);
-  if (!user || !(await bcrypt.compare(String(password), user.password_hash)))
+  if (!user || !(await bcrypt.compare(String(password), user.password_hash))) {
+    noteFailure(key);
     return err(res, 401, 'INVALID_CREDENTIALS', 'Wrong email or password.');
+  }
+  attempts.delete(key);
   if (!user.is_active) return err(res, 403, 'FORBIDDEN', 'This account is disabled.');
   const { password_hash, ...safe } = user;
   res.json({ token: sign(user), user: safe });
@@ -123,6 +193,43 @@ app.get('/api/auth/me', authRequired, async (req, res) => {
   res.json(user);
 });
 
+// PATCH /api/auth/me - edit own profile
+app.patch('/api/auth/me', authRequired, async (req, res) => {
+  const cur = await db.get('SELECT * FROM users WHERE id = ?', [req.user.id]);
+  const b = req.body || {};
+  const m = {
+    full_name: b.full_name !== undefined ? String(b.full_name).trim() : cur.full_name,
+    phone: b.phone !== undefined ? String(b.phone).trim() : cur.phone,
+    address: b.address !== undefined ? (String(b.address).trim() || null) : cur.address,
+    national_id: b.national_id !== undefined ? (String(b.national_id).trim() || null) : cur.national_id,
+  };
+  const details = [];
+  if (!m.full_name || m.full_name.length > 120) details.push({ field: 'full_name', message: 'Name is required (max 120 characters).' });
+  if (!isPhone(m.phone)) details.push({ field: 'phone', message: 'Phone must be digits only (7-15).' });
+  if (m.national_id && !/^\d{14}$/.test(m.national_id)) details.push({ field: 'national_id', message: 'National ID must be 14 digits.' });
+  if (m.address && m.address.length > 255) details.push({ field: 'address', message: 'Address max 255 characters.' });
+  if (details.length) return err(res, 400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', details);
+  if (m.national_id && m.national_id !== cur.national_id
+    && await db.get('SELECT id FROM users WHERE national_id = ? AND id <> ?', [m.national_id, cur.id]))
+    return err(res, 409, 'NATIONAL_ID_TAKEN', 'This National ID is already registered.', [{ field: 'national_id', message: 'This National ID is already registered.' }]);
+  await db.run('UPDATE users SET full_name=?, phone=?, address=?, national_id=? WHERE id=?', [m.full_name, m.phone, m.address, m.national_id, cur.id]);
+  await audit(cur.id, 'update', 'user', cur.id);
+  res.json(await db.get('SELECT id, full_name, email, phone, role, national_id, address FROM users WHERE id = ?', [cur.id]));
+});
+
+// POST /api/auth/password - change own password
+app.post('/api/auth/password', authRequired, async (req, res) => {
+  const { current_password, new_password } = req.body || {};
+  const user = await db.get('SELECT * FROM users WHERE id = ?', [req.user.id]);
+  if (!current_password || !(await bcrypt.compare(String(current_password), user.password_hash)))
+    return err(res, 400, 'VALIDATION_ERROR', 'Current password is wrong.', [{ field: 'current_password', message: 'Current password is wrong.' }]);
+  if (!new_password || String(new_password).length < 8)
+    return err(res, 400, 'VALIDATION_ERROR', 'Password must be at least 8 characters.', [{ field: 'new_password', message: 'Password must be at least 8 characters.' }]);
+  await db.run('UPDATE users SET password_hash = ? WHERE id = ?', [await bcrypt.hash(String(new_password), 10), user.id]);
+  await audit(user.id, 'password', 'user', user.id);
+  res.status(204).end();
+});
+
 /* --------------------------------- properties --------------------------------- */
 
 const PROPERTY_SELECT = `
@@ -132,13 +239,15 @@ const PROPERTY_SELECT = `
 
 // GET /api/properties - UC1 search: location, type, minPrice, maxPrice, status, page, pageSize
 app.get('/api/properties', async (req, res) => {
-  const { location, type, minPrice, maxPrice, status } = req.query;
+  const { location, type, minPrice, maxPrice, status, minBeds, agentId, sort } = req.query;
   const page = Math.max(1, parseInt(req.query.page) || 1);
   const pageSize = Math.min(50, Math.max(1, parseInt(req.query.pageSize) || 20));
 
   const where = [];
   const params = [];
-  if (location) { where.push('p.location LIKE ?'); params.push(`%${String(location).trim()}%`); }
+  if (location) { where.push('(p.location LIKE ? OR p.title LIKE ?)'); params.push(`%${String(location).trim()}%`, `%${String(location).trim()}%`); }
+  if (minBeds) { where.push('p.bedrooms >= ?'); params.push(Number(minBeds) || 0); }
+  if (agentId) { where.push('p.agent_id = ?'); params.push(Number(agentId) || 0); }
   if (type) {
     if (!PROPERTY_TYPES.includes(type)) return err(res, 400, 'VALIDATION_ERROR', 'Unknown property type.');
     where.push('p.type = ?'); params.push(type);
@@ -153,7 +262,7 @@ app.get('/api/properties', async (req, res) => {
   const whereSql = where.length ? ' WHERE ' + where.join(' AND ') : '';
   const total = (await db.get(`SELECT COUNT(*) AS c FROM properties p${whereSql}`, params)).c;
   const items = await db.all(
-    `${PROPERTY_SELECT}${whereSql} ORDER BY p.created_at DESC, p.id DESC LIMIT ? OFFSET ?`,
+    `${PROPERTY_SELECT}${whereSql} ORDER BY ${{ price_asc: 'p.price ASC, p.id DESC', price_desc: 'p.price DESC, p.id DESC' }[sort] || 'p.created_at DESC, p.id DESC'} LIMIT ? OFFSET ?`,
     [...params, pageSize, (page - 1) * pageSize]);
   res.json({ page, pageSize, total, items: items.map(normalizeProperty) });
 });
@@ -164,7 +273,8 @@ function normalizeProperty(p) {
 
 // GET /api/properties/:id - UC1 details with media
 app.get('/api/properties/:id', async (req, res) => {
-  const p = await db.get(`${PROPERTY_SELECT} WHERE p.id = ?`, [req.params.id]);
+  const p = await db.get(`SELECT p.*, u.full_name AS agent_name, u.phone AS agent_phone, u.email AS agent_email
+    FROM properties p JOIN users u ON u.id = p.agent_id WHERE p.id = ?`, [req.params.id]);
   if (!p) return err(res, 404, 'NOT_FOUND', 'Property not found.');
   const images = await db.all('SELECT id, file_path, sort_order FROM property_images WHERE property_id = ? ORDER BY sort_order, id', [p.id]);
   const videos = await db.all('SELECT id, file_path FROM property_videos WHERE property_id = ?', [p.id]);
@@ -177,11 +287,14 @@ app.post('/api/properties', authRequired, requireRole('agent'), async (req, res)
   if (details.length) return err(res, 400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', details);
   const b = req.body;
   const { insertId } = await db.run(
-    'INSERT INTO properties (agent_id, title, location, type, price, description, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)',
-    [req.user.id, String(b.title).trim(), String(b.location).trim(), b.type, Number(b.price), b.description || null, 'available', now(), now()]);
+    'INSERT INTO properties (agent_id, title, location, type, price, description, status, bedrooms, bathrooms, area_m2, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+    [req.user.id, String(b.title).trim(), String(b.location).trim(), b.type, Number(b.price), b.description || null, 'available',
+      numOrNull(b.bedrooms), numOrNull(b.bathrooms), numOrNull(b.area_m2), now(), now()]);
   await audit(req.user.id, 'create', 'property', insertId);
   res.status(201).json({ id: insertId, status: 'available', agentId: req.user.id });
 });
+
+function numOrNull(v) { return v === undefined || v === null || v === '' ? null : Number(v); }
 
 async function ownedProperty(req, res) {
   const p = await db.get('SELECT * FROM properties WHERE id = ?', [req.params.id]);
@@ -194,12 +307,14 @@ async function ownedProperty(req, res) {
 app.put('/api/properties/:id', authRequired, requireRole('agent'), async (req, res) => {
   const p = await ownedProperty(req, res);
   if (!p) return;
-  const merged = { title: p.title, location: p.location, type: p.type, price: p.price, description: p.description, ...req.body };
+  const merged = { title: p.title, location: p.location, type: p.type, price: p.price, description: p.description,
+    bedrooms: p.bedrooms, bathrooms: p.bathrooms, area_m2: p.area_m2, ...req.body };
   const details = validatePropertyInput(merged);
   if (details.length) return err(res, 400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', details);
   await db.run(
-    'UPDATE properties SET title=?, location=?, type=?, price=?, description=?, updated_at=? WHERE id=?',
-    [String(merged.title).trim(), String(merged.location).trim(), merged.type, Number(merged.price), merged.description || null, now(), p.id]);
+    'UPDATE properties SET title=?, location=?, type=?, price=?, description=?, bedrooms=?, bathrooms=?, area_m2=?, updated_at=? WHERE id=?',
+    [String(merged.title).trim(), String(merged.location).trim(), merged.type, Number(merged.price), merged.description || null,
+      numOrNull(merged.bedrooms), numOrNull(merged.bathrooms), numOrNull(merged.area_m2), now(), p.id]);
   await audit(req.user.id, 'update', 'property', p.id);
   res.json(await db.get('SELECT * FROM properties WHERE id = ?', [p.id]));
 });
@@ -214,6 +329,22 @@ app.patch('/api/properties/:id/status', authRequired, requireRole('agent'), asyn
   await db.run('UPDATE properties SET status=?, updated_at=? WHERE id=?', [status, now(), p.id]);
   await audit(req.user.id, 'status:' + status, 'property', p.id);
   res.json({ id: p.id, status });
+});
+
+// DELETE /api/properties/:id - owner agent; blocked once customers have sent requests (keeps history intact)
+app.delete('/api/properties/:id', authRequired, requireRole('agent'), async (req, res) => {
+  const p = await ownedProperty(req, res);
+  if (!p) return;
+  const reqs = await db.get('SELECT COUNT(*) AS c FROM purchase_requests WHERE property_id = ?', [p.id]);
+  if (Number(reqs.c) > 0)
+    return err(res, 409, 'HAS_REQUESTS', 'This property has purchase requests, so it cannot be deleted. Change its status to Sold or Rented instead.');
+  await db.run('UPDATE customer_inquiries SET property_id = NULL WHERE property_id = ?', [p.id]);
+  await db.run('DELETE FROM favorites WHERE property_id = ?', [p.id]);
+  await db.run('DELETE FROM property_images WHERE property_id = ?', [p.id]);
+  await db.run('DELETE FROM property_videos WHERE property_id = ?', [p.id]);
+  await db.run('DELETE FROM properties WHERE id = ?', [p.id]);
+  await audit(req.user.id, 'delete', 'property', p.id);
+  res.status(204).end();
 });
 
 /* ------------------------------- media uploads -------------------------------- */
@@ -261,7 +392,8 @@ function mediaRoute(kind) {
     }
     const publicPath = '/uploads/' + path.basename(req.file.path);
     const { insertId } = kind === 'image'
-      ? await db.run('INSERT INTO property_images (property_id, file_path, sort_order) VALUES (?,?,?)', [p.id, publicPath, 0])
+      ? await db.run('INSERT INTO property_images (property_id, file_path, sort_order) VALUES (?,?,?)',
+        [p.id, publicPath, Number((await db.get('SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM property_images WHERE property_id = ?', [p.id])).n)])
       : await db.run('INSERT INTO property_videos (property_id, file_path) VALUES (?,?)', [p.id, publicPath]);
     await audit(req.user.id, 'upload:' + kind, 'property', p.id);
     res.status(201).json({ id: insertId, file_path: publicPath });
@@ -279,6 +411,17 @@ app.delete('/api/properties/:id/images/:imageId', authRequired, requireRole('age
   if (!img) return err(res, 404, 'NOT_FOUND', 'Image not found.');
   await db.run('DELETE FROM property_images WHERE id = ?', [img.id]);
   res.status(204).end();
+});
+
+// PATCH /api/properties/:id/images/:imageId/cover - make this photo the first one
+app.patch('/api/properties/:id/images/:imageId/cover', authRequired, requireRole('agent'), async (req, res) => {
+  const p = await ownedProperty(req, res);
+  if (!p) return;
+  const img = await db.get('SELECT * FROM property_images WHERE id = ? AND property_id = ?', [req.params.imageId, p.id]);
+  if (!img) return err(res, 404, 'NOT_FOUND', 'Image not found.');
+  const min = await db.get('SELECT COALESCE(MIN(sort_order), 0) AS m FROM property_images WHERE property_id = ?', [p.id]);
+  await db.run('UPDATE property_images SET sort_order = ? WHERE id = ?', [Number(min.m) - 1, img.id]);
+  res.json({ id: img.id });
 });
 
 /* ------------------------------ purchase requests ----------------------------- */
@@ -307,10 +450,12 @@ app.get('/api/purchase-requests', authRequired, requireRole('client', 'agent'), 
   let rows;
   const base = `
     SELECT r.*, p.title AS property_title, p.location AS property_location, p.price AS property_price, p.status AS property_status,
-           c.full_name AS client_name, c.phone AS client_phone, c.email AS client_email
+           c.full_name AS client_name, c.phone AS client_phone, c.email AS client_email,
+           t.id AS transaction_id, t.status AS transaction_status, t.decision_note AS transaction_note
     FROM purchase_requests r
     JOIN properties p ON p.id = r.property_id
-    JOIN users c ON c.id = r.client_id`;
+    JOIN users c ON c.id = r.client_id
+    LEFT JOIN transactions t ON t.request_id = r.id`;
   if (req.user.role === 'client') {
     rows = await db.all(`${base} WHERE r.client_id = ? ORDER BY r.created_at DESC`, [req.user.id]);
   } else {
@@ -344,6 +489,26 @@ app.patch('/api/purchase-requests/:id', authRequired, requireRole('agent'), asyn
   }
   await audit(req.user.id, 'request:' + state, 'purchase_request', r.id);
   res.json({ id: r.id, state, transactionId });
+});
+
+/* --------------------------------- favorites ---------------------------------- */
+
+app.get('/api/favorites', authRequired, requireRole('client'), async (req, res) => {
+  const items = await db.all(`${PROPERTY_SELECT} JOIN favorites f ON f.property_id = p.id WHERE f.client_id = ? ORDER BY f.created_at DESC`, [req.user.id]);
+  res.json({ ids: items.map((p) => p.id), items: items.map(normalizeProperty) });
+});
+
+app.put('/api/favorites/:propertyId', authRequired, requireRole('client'), async (req, res) => {
+  const p = await db.get('SELECT id FROM properties WHERE id = ?', [req.params.propertyId]);
+  if (!p) return err(res, 404, 'NOT_FOUND', 'Property not found.');
+  const ex = await db.get('SELECT 1 AS x FROM favorites WHERE client_id = ? AND property_id = ?', [req.user.id, p.id]);
+  if (!ex) await db.run('INSERT INTO favorites (client_id, property_id, created_at) VALUES (?,?,?)', [req.user.id, p.id, now()]);
+  res.json({ propertyId: p.id, favorite: true });
+});
+
+app.delete('/api/favorites/:propertyId', authRequired, requireRole('client'), async (req, res) => {
+  await db.run('DELETE FROM favorites WHERE client_id = ? AND property_id = ?', [req.user.id, req.params.propertyId]);
+  res.status(204).end();
 });
 
 /* --------------------------- inquiries (proposed) ----------------------------- */
@@ -535,6 +700,95 @@ app.get('/api/reports/payments', authRequired, requireRole('admin'), async (req,
     byMonth: byMonth.map(m => ({ ...m, total: Number(m.total) })),
     recent: recent.map(p => ({ ...p, amount: Number(p.amount) })),
   });
+});
+
+/* ------------------------------ dashboards & admin ----------------------------- */
+
+const toMap = (rows, key) => Object.fromEntries(rows.map((r) => [r[key], Number(r.c)]));
+
+app.get('/api/agent/stats', authRequired, requireRole('agent'), async (req, res) => {
+  const id = req.user.id;
+  const props = toMap(await db.all('SELECT status, COUNT(*) AS c FROM properties WHERE agent_id = ? GROUP BY status', [id]), 'status');
+  const reqs = toMap(await db.all(`SELECT r.state, COUNT(*) AS c FROM purchase_requests r JOIN properties p ON p.id = r.property_id
+    WHERE p.agent_id = ? GROUP BY r.state`, [id]), 'state');
+  const trx = toMap(await db.all(`SELECT t.status, COUNT(*) AS c FROM transactions t JOIN purchase_requests r ON r.id = t.request_id
+    JOIN properties p ON p.id = r.property_id WHERE p.agent_id = ? GROUP BY t.status`, [id]), 'status');
+  const cutoff = lastMonths(6)[0] + '-01';
+  const rows = await db.all(`SELECT r.created_at FROM purchase_requests r JOIN properties p ON p.id = r.property_id
+    WHERE p.agent_id = ? AND r.created_at >= ?`, [id, cutoff]);
+  const months = lastMonths(6);
+  const monthly = months.map((m) => ({ month: m, requests: rows.filter((r) => monthKey(r.created_at) === m).length }));
+  const value = await db.get("SELECT COALESCE(SUM(price),0) AS v FROM properties WHERE agent_id = ? AND status = 'available'", [id]);
+  res.json({ properties: props, requests: reqs, transactions: trx, monthly, availableValue: Number(value.v) });
+});
+
+app.get('/api/admin/stats', authRequired, requireRole('admin'), async (req, res) => {
+  const users = toMap(await db.all('SELECT role, COUNT(*) AS c FROM users GROUP BY role'), 'role');
+  const props = toMap(await db.all('SELECT status, COUNT(*) AS c FROM properties GROUP BY status'), 'status');
+  const reqs = toMap(await db.all('SELECT state, COUNT(*) AS c FROM purchase_requests GROUP BY state'), 'state');
+  const trx = toMap(await db.all('SELECT status, COUNT(*) AS c FROM transactions GROUP BY status'), 'status');
+  const sold = await db.get("SELECT COALESCE(SUM(amount),0) AS v FROM transactions WHERE status = 'approved'");
+  const months = lastMonths(6);
+  const cutoff = months[0] + '-01';
+  const rq = await db.all('SELECT created_at FROM purchase_requests WHERE created_at >= ?', [cutoff]);
+  const tx = await db.all("SELECT decided_at FROM transactions WHERE status = 'approved' AND decided_at >= ?", [cutoff]);
+  const monthly = months.map((m) => ({
+    month: m,
+    requests: rq.filter((r) => monthKey(r.created_at) === m).length,
+    approved: tx.filter((r) => monthKey(r.decided_at) === m).length,
+  }));
+  res.json({
+    users: { client: users.client || 0, agent: users.agent || 0, admin: users.admin || 0, total: Object.values(users).reduce((a, b) => a + b, 0) },
+    properties: { ...props, total: Object.values(props).reduce((a, b) => a + b, 0) },
+    requests: reqs, transactions: trx, approvedValue: Number(sold.v), monthly,
+  });
+});
+
+app.get('/api/users', authRequired, requireRole('admin'), async (req, res) => {
+  const { page, pageSize, offset } = pageParams(req);
+  const where = [];
+  const params = [];
+  if (req.query.role) {
+    if (!['client', 'agent', 'admin'].includes(req.query.role)) return err(res, 400, 'VALIDATION_ERROR', 'Unknown role.');
+    where.push('role = ?'); params.push(req.query.role);
+  }
+  if (req.query.q) { where.push('(full_name LIKE ? OR email LIKE ? OR phone LIKE ?)'); const q = `%${String(req.query.q).trim()}%`; params.push(q, q, q); }
+  const w = where.length ? ' WHERE ' + where.join(' AND ') : '';
+  const total = Number((await db.get(`SELECT COUNT(*) AS c FROM users${w}`, params)).c);
+  const items = await db.all(`SELECT id, full_name, email, phone, role, is_active, created_at FROM users${w} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+    [...params, pageSize, offset]);
+  res.json({ page, pageSize, total, items: items.map((u) => ({ ...u, is_active: Boolean(Number(u.is_active)) })) });
+});
+
+app.patch('/api/users/:id', authRequired, requireRole('admin'), async (req, res) => {
+  const u = await db.get('SELECT id, role, is_active FROM users WHERE id = ?', [req.params.id]);
+  if (!u) return err(res, 404, 'NOT_FOUND', 'User not found.');
+  if (u.id === req.user.id) return err(res, 400, 'VALIDATION_ERROR', 'You cannot change your own account here.');
+  const { is_active, role } = req.body || {};
+  if (is_active === undefined && role === undefined) return err(res, 400, 'VALIDATION_ERROR', 'Nothing to update.');
+  if (role !== undefined) {
+    if (!['client', 'agent', 'admin'].includes(role)) return err(res, 400, 'VALIDATION_ERROR', 'Unknown role.');
+    await db.run('UPDATE users SET role = ? WHERE id = ?', [role, u.id]);
+    await audit(req.user.id, 'user:role:' + role, 'user', u.id);
+  }
+  if (is_active !== undefined) {
+    await db.run('UPDATE users SET is_active = ? WHERE id = ?', [is_active ? 1 : 0, u.id]);
+    await audit(req.user.id, is_active ? 'user:enable' : 'user:disable', 'user', u.id);
+  }
+  res.json({ id: u.id });
+});
+
+app.get('/api/audit-logs', authRequired, requireRole('admin'), async (req, res) => {
+  const { page, pageSize, offset } = pageParams(req);
+  const where = [];
+  const params = [];
+  if (req.query.entity) { where.push('l.entity = ?'); params.push(String(req.query.entity)); }
+  if (req.query.q) { where.push('(u.full_name LIKE ? OR l.action LIKE ?)'); const q = `%${String(req.query.q).trim()}%`; params.push(q, q); }
+  const w = where.length ? ' WHERE ' + where.join(' AND ') : '';
+  const total = Number((await db.get(`SELECT COUNT(*) AS c FROM audit_logs l JOIN users u ON u.id = l.user_id${w}`, params)).c);
+  const items = await db.all(`SELECT l.id, l.action, l.entity, l.entity_id, l.created_at, u.full_name AS user_name, u.role AS user_role
+    FROM audit_logs l JOIN users u ON u.id = l.user_id${w} ORDER BY l.created_at DESC, l.id DESC LIMIT ? OFFSET ?`, [...params, pageSize, offset]);
+  res.json({ page, pageSize, total, items });
 });
 
 /* ----------------------------------- misc ------------------------------------- */

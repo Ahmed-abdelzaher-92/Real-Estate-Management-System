@@ -123,3 +123,16 @@ vercel.json           Vercel build + rewrites
 - Uploads are validated by content (magic bytes), not just file extension.
 - Set `JWT_SECRET` and use MySQL for any real deployment; the demo secret and the
   SQLite file are for local use only.
+
+---
+
+## Improvements v2 (branch `improvements-v2`)
+
+- Frontend rewritten with a shared design system (`client/src/styles/tokens.css`: Cairo, navy #101F35, gold #C49A45, background #F5F6F9, text #17263A), full RTL/LTR, mobile drawers, stacked tables on small screens, lazy-loaded routes, shared UI kit, API service layer, loading/empty/error states, toasts and confirm dialogs.
+- Customer: filters + sorting, favorites, gallery, agent contact, request status, profile and password change.
+- Agent: dashboard with stats/charts, multi-image property form (cover image), delete/edit, request filters.
+- Admin: dashboard charts, transaction decisions with notes, user management (enable/disable, role), activity log, reports, payments.
+- API additions: `/auth/me` (PATCH), `/auth/password`, `/favorites`, `/agent/stats`, `/admin/stats`, `/users`, `/audit-logs`, property delete and cover image. Security: headers, per-instance login throttle, active-user/role re-check on every request.
+- Database: one additive table, `favorites` (`CREATE TABLE IF NOT EXISTS`, SQLite and MySQL/TiDB). It is created automatically on first start; no manual migration, and older code ignores it, so rollback is safe.
+- Tests: `npm test` runs an API end-to-end script against a local server (`SQLITE_FILE=/tmp/x.sqlite node server/seed.js && node server/index.js`).
+- Notes: uploads on Vercel go to `/tmp` (not persistent); set a strong `JWT_SECRET` in production. No credentials are stored in the repo.

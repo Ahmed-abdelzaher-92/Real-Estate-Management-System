@@ -9,7 +9,8 @@
     "dev:client": "vite client",
     "build": "vite build client",
     "seed": "node server/seed.js",
-    "start": "node server/index.js"
+    "start": "node server/index.js",
+    "test": "node test-e2e.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

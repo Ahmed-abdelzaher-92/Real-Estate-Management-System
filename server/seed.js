@@ -12,7 +12,7 @@ const now = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
 const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().replace('T', ' ').slice(0, 19);
 
 async function wipe() {
-  const tables = ['payments', 'installments', 'contracts', 'transactions', 'purchase_requests',
+  const tables = ['favorites', 'payments', 'installments', 'contracts', 'transactions', 'purchase_requests',
     'customer_inquiries', 'property_images', 'property_videos', 'properties', 'audit_logs', 'users'];
   for (const t of tables) await db.run(`DELETE FROM ${t}`);
   if (!db.usingMysql()) await db.run("DELETE FROM sqlite_sequence").catch(() => {});
@@ -123,6 +123,28 @@ async function main() {
 
   await db.run('INSERT INTO customer_inquiries (client_id, property_id, message, state, created_at) VALUES (?,?,?,?,?)',
     [saraId, p4, 'Is the price negotiable?', 'open', daysAgo(1)]);
+
+  // History for charts, activity log and favorites (demo data)
+  const [, , , , , , , , p9, p10, p11, p12] = pids;
+  const hist = [
+    [saraId, p9, 'declined', 150], [omarId, p10, 'declined', 125], [ahmedId, p12, 'declined', 95],
+    [saraId, p10, 'declined', 70], [omarId, p9, 'declined', 50], [saraId, p12, 'declined', 20],
+  ];
+  for (const [c, p, st, d] of hist) {
+    await db.run('INSERT INTO purchase_requests (client_id, property_id, state, note, created_at) VALUES (?,?,?,?,?)', [c, p, st, null, daysAgo(d)]);
+  }
+  const logs = [
+    [monaId, 'create', 'property', p1, 58], [monaId, 'create', 'property', p2, 57], [khaledId, 'create', 'property', pids[5], 55],
+    [ahmedId, 'create', 'purchase_request', r4, 41], [monaId, 'request:accepted', 'purchase_request', r4, 40],
+    [adminId, 'transaction:approved', 'transaction', t2, 34], [adminId, 'payment', 'installment', 1, 28],
+    [omarId, 'create', 'purchase_request', r3, 4], [monaId, 'request:accepted', 'purchase_request', r3, 3],
+    [saraId, 'create', 'purchase_request', r1 + 1, 1], [ahmedId, 'create', 'purchase_request', r1, 0],
+  ];
+  for (const [u, a, e, id, d] of logs) {
+    await db.run('INSERT INTO audit_logs (user_id, action, entity, entity_id, created_at) VALUES (?,?,?,?,?)', [u, a, e, id, daysAgo(d)]);
+  }
+  await db.run('INSERT INTO favorites (client_id, property_id, created_at) VALUES (?,?,?)', [ahmedId, p2, daysAgo(2)]);
+  await db.run('INSERT INTO favorites (client_id, property_id, created_at) VALUES (?,?,?)', [ahmedId, p4, daysAgo(1)]);
 
   if (isProd) {
     console.log('Seeded PRODUCTION database with unique credentials (store these privately, they are not shown again):');
