@@ -43,13 +43,13 @@ export const INTENTS = [
   },
   {
     id: 'pay', words: ['قسط', 'اقساط', 'تقسيط', 'دفع', 'ادفع', 'هدفع', 'مدفوعات', 'سداد', 'اسدد', 'installment', 'installments', 'payment', 'payments', 'pay', 'paying'],
-    ar: { text: 'الدفع في الموقع بيتم على أقساط: بعد ما المسؤول يوافق على الشراء بيتعمل جدول بـ 4 أقساط متساوية (قسط كل 3 شهور تقريباً). تقدر تتابع المستحق والمدفوع والمتأخر من صفحة "المدفوعات". مفيش دفع أونلاين بالكارت من الموقع، المسؤول هو اللي بيسجّل الدفعة ويطلع إيصال.', links: [{ to: '/payments', label: 'المدفوعات' }] },
-    en: { text: 'Payment is by installments: once the admin approves a purchase, a plan of 4 equal installments is created (about one every 3 months). Follow what is due, paid and overdue on the Payments page. There is no online card payment on the site: the admin records each payment and issues a receipt.', links: [{ to: '/payments', label: 'Payments' }] },
+    ar: { text: 'الدفع في الموقع بيتم على أقساط: بعد ما المسؤول يوافق على الشراء بيتعمل جدول بـ 4 أقساط متساوية (قسط كل 3 شهور تقريباً). من صفحة "المدفوعات" بتشوف تاريخ كل قسط ومبلغه وحالته (مستحق أو مدفوع). مفيش دفع أونلاين من الموقع: المسؤول هو اللي بيسجّل الدفعة بعد ما تدفع.', links: [{ to: '/payments', label: 'المدفوعات' }] },
+    en: { text: 'Payment is by installments: once the admin approves a purchase, a plan of 4 equal installments is created (about one every 3 months). On the Payments page you see each installment\'s date, amount and status (due or paid). There is no online payment on the site: the admin records the payment after you pay.', links: [{ to: '/payments', label: 'Payments' }] },
   },
   {
     id: 'online_pay', words: ['كارت', 'فيزا', 'فودافون', 'كاش', 'انستاباي', 'بطاقه', 'تحويل', 'اونلاين', 'card', 'visa', 'mastercard', 'online', 'cash', 'transfer', 'bank'],
-    ar: { text: 'الموقع مفيهوش دفع أونلاين (كارت أو محفظة أو تحويل). الدفعات بتتسجل من المسؤول بعد ما تدفع، وبتظهر عندك في "المدفوعات" برقم إيصال. اتفق على طريقة الدفع مع الوكيل أو المسؤول.', links: [{ to: '/payments', label: 'المدفوعات' }] },
-    en: { text: 'The site has no online payment (card, wallet or transfer). Payments are recorded by the admin after you pay, and they show on your Payments page with a receipt number. Agree the payment method with the agent or the admin.', links: [{ to: '/payments', label: 'Payments' }] },
+    ar: { text: 'الموقع مفيهوش دفع أونلاين (كارت أو محفظة أو تحويل). الدفعات بيسجلها المسؤول بعد ما تدفع، وبعدها القسط يبقى "مدفوع" في "المدفوعات". اتفق على طريقة الدفع مع الوكيل أو المسؤول.', links: [{ to: '/payments', label: 'المدفوعات' }] },
+    en: { text: 'The site has no online payment (card, wallet or transfer). The admin records payments after you pay, and the installment then shows as "paid" on your Payments page. Agree the payment method with the agent or the admin.', links: [{ to: '/payments', label: 'Payments' }] },
   },
   {
     id: 'plan', words: ['كام قسط', 'عدد الاقساط', 'قيمه القسط', 'موعد القسط', 'مواعيد', 'مقدم', 'فايده', 'فوايد', 'فوائد', 'how many installments', 'down payment', 'interest', 'due date', 'schedule'],
@@ -58,13 +58,13 @@ export const INTENTS = [
   },
   {
     id: 'receipt', words: ['ايصال', 'وصل', 'فاتوره', 'اثبات', 'receipt', 'invoice', 'proof'],
-    ar: { text: 'بعد ما المسؤول يسجّل دفعتك بيطلع لها رقم إيصال (RCPT-...) وبيظهر في صفحة "المدفوعات" جنب القسط، والقسط بيتحول لـ "مدفوع".', links: [{ to: '/payments', label: 'المدفوعات' }] },
-    en: { text: 'When the admin records your payment, it gets a receipt number (RCPT-...) shown next to the installment on the Payments page, and the installment becomes "paid".', links: [{ to: '/payments', label: 'Payments' }] },
+    ar: { text: 'لما المسؤول يسجّل دفعتك بيتولّد للدفعة رقم إيصال (RCPT-...) والقسط بيتحول "مدفوع" عندك. تحميل أو طباعة الإيصال من الموقع لسه مش متاح، فاطلب نسخة منه من المسؤول.', links: [{ to: '/payments', label: 'المدفوعات' }] },
+    en: { text: 'When the admin records your payment, it gets a receipt number (RCPT-...) and the installment turns "paid" on your page. Downloading or printing the receipt from the site is not available yet, so ask the admin for a copy.', links: [{ to: '/payments', label: 'Payments' }] },
   },
   {
     id: 'overdue', words: ['متاخر', 'اتاخرت', 'تاخير', 'غرامه', 'فاتني', 'overdue', 'late', 'missed', 'penalty', 'fine'],
-    ar: { text: 'القسط اللي عدّى ميعاده من غير سداد بيظهر "متأخر" في صفحة "المدفوعات". مفيش غرامات بتتحسب في النظام، فكلّم الوكيل أو المسؤول وسدّد في أقرب وقت.', links: [{ to: '/payments', label: 'المدفوعات' }] },
-    en: { text: 'An installment past its due date without payment shows as "overdue" on the Payments page. The system does not calculate penalties, so contact the agent or the admin and pay as soon as you can.', links: [{ to: '/payments', label: 'Payments' }] },
+    ar: { text: 'صفحة "المدفوعات" بتعرض تاريخ استحقاق كل قسط وحالته. الموقع مبيبعتش تذكيرات تلقائية ومبيحسبش غرامات، فخلّي بالك من مواعيد الأقساط، ولو اتأخرت كلّم الوكيل أو المسؤول.', links: [{ to: '/payments', label: 'المدفوعات' }] },
+    en: { text: 'The Payments page shows each installment\'s due date and status. The site does not send automatic reminders or calculate penalties, so keep track of the due dates, and if you are late contact the agent or the admin.', links: [{ to: '/payments', label: 'Payments' }] },
   },
   {
     id: 'flow', words: ['حاله الطلب', 'طلبي', 'طلباتي', 'مراحل', 'خطوات', 'بعد الطلب', 'بيحصل ايه', 'بعد ما ابعت', 'بعد ما اطلب', 'وافق', 'اترفض', 'مرفوض', 'مقبول', 'قبل الطلب', 'رفض', 'ما حصل', 'steps', 'process', 'my request', 'my requests', 'approved', 'rejected', 'accepted', 'declined', 'pending', 'after i request'],
@@ -73,8 +73,8 @@ export const INTENTS = [
   },
   {
     id: 'contract', words: ['عقد', 'العقد', 'عقود', 'contract', 'contracts'],
-    ar: { text: 'بعد موافقة المسؤول على الصفقة بيتعمل عقد بيع قياسي مع جدول الأقساط، وتفاصيل الصفقة بتظهر في "طلباتي" و"المدفوعات". لأي تعديل في شروط العقد اتكلم مع الوكيل.', links: [{ to: '/requests', label: 'طلباتي' }] },
-    en: { text: 'After the admin approves the deal, a standard sale contract is created together with the installment plan. The deal details appear in "My Requests" and "Payments". For any change to the contract terms, talk to the agent.', links: [{ to: '/requests', label: 'My requests' }] },
+    ar: { text: 'بعد موافقة المسؤول على الصفقة بيتعمل عقد بيع قياسي أوتوماتيك مع جدول الأقساط (مفيش تجهيز يدوي للعقد). والعقد هنا بيانات داخل الموقع، والتسجيل الرسمي بيتم عند الجهات المختصة. تفاصيل الصفقة بتظهر في "طلباتي" و"المدفوعات".', links: [{ to: '/requests', label: 'طلباتي' }] },
+    en: { text: 'After the admin approves the deal, a standard sale contract is created automatically together with the installment plan (no manual contract preparation). The contract here is information inside the site; official registration is done by the authorities. Deal details appear in "My Requests" and "Payments".', links: [{ to: '/requests', label: 'My requests' }] },
   },
   {
     id: 'price', words: ['سعر', 'اسعار', 'الاسعار', 'تكلفه', 'بكام', 'كام سعر', 'تفاوض', 'خصم', 'اوفر', 'غالي', 'price', 'prices', 'cost', 'how much', 'negotiate', 'discount', 'offer'],
@@ -107,9 +107,9 @@ export const INTENTS = [
     en: { text: 'If you are an agent: in "Requests" you accept or decline purchase requests on your properties, in "Inquiries" you answer client questions, and in "Manage properties" you edit a property, change its status or delete it.', links: [{ to: '/agent/requests', label: 'Requests' }, { to: '/agent/inquiries', label: 'Inquiries' }, { to: '/agent/properties', label: 'Manage properties' }] },
   },
   {
-    id: 'admin_work', words: ['تقرير', 'تقارير', 'تصدير', 'المستخدمين', 'سجل النشاط', 'النشاط', 'اوافق على صفقه', 'الصفقات', 'report', 'reports', 'export', 'users', 'activity log', 'transactions', 'approve a deal'],
-    ar: { text: 'لو إنت مسؤول: من "الصفقات" توافق أو ترفض الصفقة، ومن "المدفوعات" تسجّل الدفعات، ومن "التقارير" تصدّر تقرير Excel أو ملف العملاء CSV، ومن "المستخدمون" تفعّل أو توقف الحسابات وتغيّر الأدوار، و"سجل النشاط" بيسجل كل العمليات.', links: [{ to: '/admin/transactions', label: 'الصفقات' }, { to: '/admin/reports', label: 'التقارير' }, { to: '/admin/users', label: 'المستخدمون' }] },
-    en: { text: 'If you are an admin: in "Transactions" you approve or reject deals, in "Payments" you record payments, in "Reports" you export the Excel report or the clients CSV, in "Users" you enable or disable accounts and change roles, and the "Activity log" records every action.', links: [{ to: '/admin/transactions', label: 'Transactions' }, { to: '/admin/reports', label: 'Reports' }, { to: '/admin/users', label: 'Users' }] },
+    id: 'admin_work', words: ['تقرير', 'تقارير', 'تصدير', 'المستخدمين', 'اوافق على صفقه', 'الصفقات', 'report', 'reports', 'export', 'users', 'activity log', 'transactions', 'approve a deal'],
+    ar: { text: 'لو إنت مسؤول: من "الصفقات" توافق أو ترفض الصفقة، ومن "المدفوعات" تسجّل الدفعات، ومن "التقارير" تصدّر تقرير Excel أو ملف العملاء CSV، ومن "المستخدمون" تفعّل أو توقف الحسابات وتغيّر الأدوار، و"سجل النشاط" بيسجل العمليات المهمة.', links: [{ to: '/admin/transactions', label: 'الصفقات' }, { to: '/admin/reports', label: 'التقارير' }, { to: '/admin/users', label: 'المستخدمون' }] },
+    en: { text: 'If you are an admin: in "Transactions" you approve or reject deals, in "Payments" you record payments, in "Reports" you export the Excel report or the clients CSV, in "Users" you enable or disable accounts and change roles, and the "Activity log" records the important actions.', links: [{ to: '/admin/transactions', label: 'Transactions' }, { to: '/admin/reports', label: 'Reports' }, { to: '/admin/users', label: 'Users' }] },
   },
   {
     id: 'help', words: ['ايه اللي تقدر', 'تقدر تعمل', 'مساعده', 'ساعدني', 'help', 'what can you do', 'menu', 'options'],
@@ -122,9 +122,9 @@ export const INTENTS = [
     en: { text: 'The property types on the site are: apartment, duplex, studio and villa.' },
   },
   {
-    id: 'status', words: ['حاله', 'متاح', 'محجوز', 'مباع', 'مؤجر', 'status', 'available', 'reserved', 'sold', 'rented'],
-    ar: { text: 'حالة العقار: متاح (تقدر تطلبه)، محجوز، مباع، أو مؤجر. الوكيل هو اللي بيحدّث الحالة.' },
-    en: { text: 'A property is Available (you can request it), Reserved, Sold or Rented. The agent keeps the status up to date.' },
+    id: 'status', words: ['حاله العقار', 'دوره حاله', 'status life cycle', 'حاله', 'متاح', 'محجوز', 'مباع', 'مؤجر', 'status', 'available', 'reserved', 'sold', 'rented'],
+    ar: { text: 'دورة حالة العقار: متاح، وبعد ما الوكيل يقبل طلب شراء يبقى محجوز، وبعد موافقة المسؤول على الصفقة يبقى مباع. لو المسؤول رفض الصفقة يرجع متاح. والوكيل صاحب العقار يقدر يغيّر الحالة بنفسه (متاح، محجوز، مباع، مؤجر). وتقدر تتابع طلبك من "طلباتي".', links: [{ to: '/requests', label: 'طلباتي' }] },
+    en: { text: 'The property status cycle: Available, then Reserved once the agent accepts a purchase request, then Sold once the admin approves the deal. If the admin rejects the deal it goes back to Available. The owning agent can also set the status by hand (Available, Reserved, Sold, Rented). Follow your request in "My Requests".', links: [{ to: '/requests', label: 'My requests' }] },
   },
   {
     id: 'account', words: ['حساب', 'تسجيل', 'سجل', 'دخول', 'دور', 'ادمن', 'account', 'sign up', 'signup', 'register', 'login', 'log in', 'role', 'admin'],
@@ -142,6 +142,46 @@ export const INTENTS = [
     en: { text: 'If you are an agent: log in and choose "Register property" (JPG/PNG/WebP photos up to 5 MB, MP4 video up to 100 MB). You can also import many properties from an Excel file on the "Manage properties" page.', links: [{ to: '/agent/new', label: 'Register property' }, { to: '/agent/properties', label: 'Manage properties' }] },
   },
   {
+    id: 'roles', words: ['صلاحيات', 'صلاحيه', 'مين يقدر', 'اقدر اشوف', 'ممنوع', 'اذن', 'دور العميل', 'دور الوكيل', 'دور المسؤول', 'permission', 'permissions', 'who can', 'access', 'allowed', 'my role'],
+    ar: { text: 'الصلاحيات في الموقع: العميل يبحث ويطلب الشراء ويحفظ المفضلة ويسأل الوكيل ويشوف أقساطه وطلباته هو بس. الوكيل يضيف عقاراته ويعدّلها ويغيّر حالتها ويقبل أو يرفض الطلبات عليها ويرد على الاستفسارات. المسؤول يوافق على الصفقات ويسجّل الدفعات ويشوف التقارير وسجل النشاط ويدير الحسابات. كل صلاحية بتتراجع من السيرفر مش من الشاشة بس.' },
+    en: { text: 'Permissions on the site: a client searches, requests to buy, saves favorites, asks the agent and sees only their own installments and requests. An agent adds, edits and sets the status of their own properties, accepts or declines requests on them and answers inquiries. The admin approves deals, records payments, sees reports and the activity log and manages accounts. Every permission is checked on the server, not only on the screen.' },
+  },
+  {
+    id: 'notify', words: ['تذكير', 'تذكيرات', 'اشعار', 'اشعارات', 'تنبيه', 'تنبيهات', 'رساله', 'ايميل تاكيد', 'reminder', 'reminders', 'notification', 'notifications', 'notify', 'alert', 'alerts', 'sms'],
+    ar: { text: 'الموقع مفيهوش إشعارات أو تذكيرات تلقائية (لا رسائل ولا إيميل) قبل مواعيد الأقساط. تتابع مواعيدك وحالة طلبك بنفسك من "المدفوعات" و"طلباتي".', links: [{ to: '/payments', label: 'المدفوعات' }, { to: '/requests', label: 'طلباتي' }] },
+    en: { text: 'The site has no automatic notifications or reminders (no messages or email) before installment due dates. You follow your dates and request status yourself on "Payments" and "My Requests".', links: [{ to: '/payments', label: 'Payments' }, { to: '/requests', label: 'My requests' }] },
+  },
+  {
+    id: 'audit', words: ['سجل النشاط', 'سجل التغييرات', 'تتبع', 'مين غير', 'مين عدل', 'audit', 'audit log', 'trace', 'history of changes', 'who changed'],
+    ar: { text: 'فيه سجل نشاط للمسؤول بيسجل العمليات المهمة (مين عمل إيه ومتى): تسجيل الحسابات، وطلبات الشراء، وقرارات الصفقات، وتسجيل الدفعات، وتغيير حالة العقار. بيظهر للمسؤول بس.', links: [{ to: '/admin/activity', label: 'سجل النشاط' }] },
+    en: { text: 'There is an activity log for the admin that records important actions (who did what and when): registrations, purchase requests, deal decisions, recorded payments and property status changes. Only the admin can see it.', links: [{ to: '/admin/activity', label: 'Activity log' }] },
+  },
+  {
+    id: 'security', words: ['امان', 'امن', 'امنه', 'خصوصيه', 'بياناتي امنه', 'حمايه', 'تشفير', 'هاكر', 'security', 'secure', 'privacy', 'safe', 'encrypted', 'hashed', 'data protection'],
+    ar: { text: 'كلمات المرور بتتخزن مشفّرة (مش بتتخزن زي ما هي)، والجلسة بتنتهي بعد 7 أيام، وكل صلاحية بتتراجع على السيرفر. العميل مبيشوفش غير طلباته وأقساطه هو. والرفع بيتراجع بمحتوى الملف مش بس امتداده.' },
+    en: { text: 'Passwords are stored hashed (never as plain text), a login session expires after 7 days, and every permission is checked on the server. A client only sees their own requests and installments. Uploaded files are checked by content, not just by extension.' },
+  },
+  {
+    id: 'backup', words: ['نسخه احتياطيه', 'باك اب', 'نسخ احتياطي', 'استرجاع', 'backup', 'backups', 'restore', 'recovery'],
+    ar: { text: 'النسخ الاحتياطي بيتم على مستوى قاعدة البيانات والاستضافة، ومفيش شاشة داخل الموقع لإدارتها. اسأل المسؤول أو فريق التشغيل عن موعد النسخ.' },
+    en: { text: 'Backups are handled at the database and hosting level, and there is no screen in the site to manage them. Ask the admin or the operations team about the backup schedule.' },
+  },
+  {
+    id: 'ai', words: ['ذكاء اصطناعي', 'ذكاء', 'ترشيح', 'ترشيحات', 'توصيات', 'يرشح', 'recommend properties', 'suggest properties', 'ai', 'artificial', 'recommend', 'recommendation', 'recommendations', 'gpt', 'smart'],
+    ar: { text: 'الشات بوت ده بيرد من أسئلة جاهزة عن الموقع (من غير ذكاء اصطناعي أو مفتاح API)، والأسئلة الصعبة تتحول للوكيل. ترشيح العقارات الذكي مش موجود حالياً: استخدم فلاتر البحث (الموقع والنوع والسعر والغرف) والمفضلة.', links: [{ to: '/search', label: 'افتح البحث' }] },
+    en: { text: 'This chatbot answers from prepared questions about the site (no AI service or API key), and hard questions should go to the agent. Smart property recommendations do not exist yet: use the search filters (location, type, price, rooms) and favorites.', links: [{ to: '/search', label: 'Open search' }] },
+  },
+  {
+    id: 'dupes', words: ['مكرر', 'تكرار', 'موجود قبل كده', 'الرقم القومي', 'رقم قومي', 'هويه', 'duplicate', 'already registered', 'already exists', 'national id', 'id number'],
+    ar: { text: 'التسجيل بيمنع تكرار البريد الإلكتروني والرقم القومي (14 رقم): لو واحد منهم متسجل قبل كده بتظهر رسالة. والطلب المفتوح لنفس العقار منك مينفعش يتكرر. ومفيش شاشة منفصلة لبيانات العملاء بتحذّر الموظفين من التكرار.', links: [{ to: '/register', label: 'إنشاء حساب' }] },
+    en: { text: 'Registration blocks a repeated email or national ID (14 digits): if one is already registered you get a message. You also cannot send a second open request for the same property. There is no separate clients screen that warns staff about duplicates.', links: [{ to: '/register', label: 'Sign up' }] },
+  },
+  {
+    id: 'future', words: ['اوفلاين', 'بدون انترنت', 'فروع', 'فرع', 'مالك', 'المالك', 'تطبيق موبايل', 'offline', 'branch', 'branches', 'owner', 'owners', 'mobile app', 'app'],
+    ar: { text: 'الموقع شغال أونلاين بس (مفيش وضع أوفلاين)، وبيتفتح على الكمبيوتر والتابلت والموبايل. مفيش فروع متعددة ولا حسابات للملّاك حالياً، وده من الإضافات المقترحة لاحقاً في تصميم النظام.' },
+    en: { text: 'The site works online only (no offline mode) and adapts to desktop, tablet and mobile. There are no multiple branches or owner accounts at the moment; those are extensions suggested for later in the system design.' },
+  },
+  {
     id: 'count', words: ['كام عقار', 'عدد العقارات', 'كم عقار', 'how many', 'number of properties', 'count'],
     dynamic: 'count',
   },
@@ -153,8 +193,8 @@ export const INTENTS = [
 ];
 
 export const FALLBACK = {
-  ar: { text: 'مش متأكد إني فهمت سؤالك. جرّب واحد من الأسئلة السريعة، أو اكتب كلمة زي: بحث، طلب شراء، مفضلة، أقساط. ولأي تفاصيل عن عقار معين، كلّم الوكيل من صفحة العقار.' },
-  en: { text: 'I am not sure I understood. Try one of the quick questions, or type a word like: search, purchase request, favorites, installments. For details about a specific property, contact its agent from the property page.' },
+  ar: { text: 'مش متأكد إني فهمت سؤالك. جرّب واحد من الأسئلة السريعة، أو اكتب كلمة زي: بحث، طلب شراء، مفضلة، أقساط. ولأي تفاصيل عن عقار معين، كلّم الوكيل من صفحة العقار.', links: [{ to: '/search', label: 'ابحث عن عقار' }] },
+  en: { text: 'I am not sure I understood. Try one of the quick questions, or type a word like: search, purchase request, favorites, installments. For details about a specific property, contact its agent from the property page.', links: [{ to: '/search', label: 'Search properties' }] },
 };
 
 export const QUICK = [
@@ -162,6 +202,7 @@ export const QUICK = [
   { id: 'request', ar: 'إزاي أطلب شراء؟', en: 'How do I request to buy?' },
   { id: 'pay', ar: 'الدفع بيتم ازاي؟', en: 'How does payment work?' },
   { id: 'flow', ar: 'مراحل الطلب', en: 'Request steps' },
+  { id: 'roles', ar: 'مين يقدر يعمل إيه؟', en: 'Who can do what?' },
   { id: 'fav', ar: 'المفضلة', en: 'Favorites' },
   { id: 'list', ar: 'أنا وكيل: إزاي أضيف عقارات؟', en: 'I am an agent: how do I add properties?' },
 ];
