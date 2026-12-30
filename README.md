@@ -1,5 +1,7 @@
 # REMS - Real Estate Management System
 
+**Status:** Superseded — kept for history; the current version is Real-Estate-Management-System-v2.
+
 > **Superseded:** this is the first version of the system. The current one is [Real-Estate-Management-System-v2](https://github.com/Ahmed-abdelzaher-92/Real-Estate-Management-System-v2), which adds contracts, reviews, an activity log, reports and a larger Arabic/English interface.
 
 A working implementation of the REMS System Design (the delivered System Design PDF,
